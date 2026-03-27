@@ -1,0 +1,19 @@
+{
+    "sqltools.connections": [
+        {
+            "mysqlOptions": {
+                "authProtocol": "default",
+                "enableSsl": "Disabled"
+            },
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "mysql-tangochou.alwaysdata.net",
+            "port": 3306,
+            "driver": "MariaDB",
+            "name": "AlwaysData - tangochou",
+            "database": "tangochou_db",
+            "username": "tangochou",
+            "password": "lolilol1"
+        }
+    ]
+}

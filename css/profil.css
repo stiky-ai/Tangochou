@@ -1,0 +1,35 @@
+body 
+{
+     font-family:'verdana'; 
+	 background-image: url("/Pictures/diagmonds.png"); /*#141414*/
+}
+
+#stiky{
+    position: relative;
+    background-color: darkred ;
+	color: black;
+	width: 250px;
+    height: 200px;
+    margin-top: 15%;
+    text-align: center;
+	border: 150px,solid, white;
+	border-radius: 10px;
+	cursor: pointer;
+}
+
+
+#guest{
+    position: relative;
+    background-color: whitesmoke ;
+	color: black;
+	width: 250px;
+    height: 200px;
+    margin-top: 15%;
+    text-align: center;
+	border: 150px,solid, white;
+	border-radius: 10px;
+	cursor: pointer;
+}
+
+
+

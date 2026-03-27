@@ -1,0 +1,59 @@
+/* For mobile phones: */
+[class*="col-"] {
+    width: 100%;
+}
+
+
+body 
+{
+     font-family:'verdana'; 
+     background-image: url("/Pictures/dark_leather.png"); /*#141414*/
+     color: white;
+     font-size: calc(5px + (20 - 5) * ((100vw - 300px) / (1600 - 300)));
+     font-family : 'ヒラギノ角ゴ ProN' , 'Hiragino Kaku Gothic ProN' , '游ゴシック' , '游ゴシック体' , YuGothic , 'Yu Gothic' , 'メイリオ' , Meiryo , 'ＭＳ ゴシック' , 'MS Gothic' , HiraKakuProN-W3 , 'TakaoExゴシック' , TakaoExGothic , 'MotoyaLCedar' , 'Droid Sans Japanese' , sans-serif;
+     overflow-wrap: break-word;
+}
+
+.card{
+    background-color:rgba(0, 0, 0, 0);
+    user-select: none;
+}
+
+.confirm{
+    position: relative;
+    height: 15%;
+    user-select: none;
+    cursor: pointer;
+}
+
+.no{
+    background-color: darkred;
+}
+
+.yes{
+    background-color: darkgreen;
+}
+
+
+.strokes{
+    background-color: white;
+    width: 24%;
+    max-width: 65px;
+    height: auto;
+    margin-right: 1%;
+    margin-top: 1%;
+    border-radius: 25%;
+}
+
+.front {
+    position: relative;
+    height: 70%;
+}
+
+.mod {
+    cursor: pointer;
+}
+
+.card {
+    cursor: pointer;
+}

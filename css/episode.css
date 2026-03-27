@@ -1,0 +1,135 @@
+#titreEp
+{
+	position: relative;
+	margin-top: 2%;
+	width: 30%;
+	height: auto;
+	cursor: pointer;
+	margin-bottom: 3%;
+}
+
+
+
+#nav {
+	background-image: url("\\Pictures/dark_mosaic.png");
+	border-right: 3px solid black;
+}
+
+#main {
+	position: relative;
+	text-align: center;
+}
+
+
+#logo {
+	position: relative;
+	margin-bottom: 1.5%;
+	margin-top: 2%;
+	height: 7.5%;
+	width: auto;
+	cursor: pointer;
+}
+
+#media-player {
+
+background-color: black;
+border-radius: 3%;
+border: black;
+padding: 2%;
+}
+
+div.navelem {
+	position: relative;
+	width: 100%;
+	background-color: black;
+	opacity: 0.3;
+	margin: 0;
+	margin-bottom: 1%;
+	cursor: pointer;
+}
+
+div.navelem p {
+	margin: 2%;
+	font-weight: bold;
+	color: white;
+	}
+
+#saisons {
+	text-align: center;
+	padding: 0 !important;
+}
+
+
+.saison
+{
+	float: left;
+    position: relative;
+	color: white;
+	width: 250px;
+	height: 300px;
+	margin: 15px;
+	padding: 0 !important;
+}
+
+.saison p
+{
+	position: relative;
+	width: auto;
+	margin-top: 0;
+	margin-left: 7%;
+	margin-right: 5%;
+	text-align: center;
+}
+
+
+.img_saison{
+    position: relative;
+	width: 250px;
+	height: auto;
+}
+
+.img_saison:hover{
+	border-style: solid;
+	border-radius: 5px;
+	border-color: rgba(255, 255, 255, 0);
+	cursor: pointer;
+}
+
+.size {
+	position: relative;
+	width: 35px;
+	height: auto;
+	margin-left: 5%;
+	cursor: pointer;
+}
+
+#downsize {
+	display: none;
+}
+
+#waiting {
+	position: absolute;
+	width: 80%;
+	color: white;
+	margin-left : 20%;
+	margin-top: 30%;
+	z-index: 10;
+	display: none;
+}
+
+#waiting p {
+	margin-left: 35%;
+	color: white;
+	font-size: 200% ;
+	width: 22%;
+	border-style: solid;
+	border-radius: 10px;
+	border-color: rgba(255, 255, 255, 0);
+	background-color: black;
+	opacity: 60%;
+}
+
+
+#prev {
+	display: none;
+}

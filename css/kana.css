@@ -1,0 +1,85 @@
+/* For mobile phones: */
+[class*="col-"] {
+    width: 100%;
+}
+
+
+body 
+{
+     font-family:'verdana'; 
+     background-image: url("/Pictures/dark_leather.png"); /*#141414*/
+     color: white;
+     font-size: calc(5px + (20 - 5) * ((100vw - 300px) / (1600 - 300)));
+     font-family : 'ヒラギノ角ゴ ProN' , 'Hiragino Kaku Gothic ProN' , '游ゴシック' , '游ゴシック体' , YuGothic , 'Yu Gothic' , 'メイリオ' , Meiryo , 'ＭＳ ゴシック' , 'MS Gothic' , HiraKakuProN-W3 , 'TakaoExゴシック' , TakaoExGothic , 'MotoyaLCedar' , 'Droid Sans Japanese' , sans-serif;
+
+}
+
+.container{
+    width: 95%;
+}
+header
+{
+	position: relative;
+	text-align: center;
+    width: 100%;
+    z-index: 2;
+}
+
+#titre{
+	position: relative;
+	margin-top: 2%;
+    height: 5%;
+    width: auto;
+	cursor: pointer;
+	margin-bottom: 3%;
+}
+
+#logout{
+	float: right;
+	margin-top: 2%;
+	height: 5%;
+	margin-right : 5%;
+	width: auto;
+	cursor: pointer;
+	margin-bottom: 3%;
+
+}
+
+
+#menu{
+	float: left;
+	margin-top: 2%;
+	height: 5%;
+	margin-left : 5%;
+	width: auto;
+	cursor: pointer;
+	margin-bottom: 3%;
+}
+
+
+
+.ico {
+    position: relative;
+    height: 10%;
+    width: auto;
+	cursor: pointer;
+}
+
+.kunyomi{
+    color: red;
+}
+
+.onyomi{
+    color: orange;
+}
+
+.meaning{
+    color: lightskyblue;
+}
+
+
+table{
+	position: relative;
+	margin: auto;
+	text-align: center;
+}

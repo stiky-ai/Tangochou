@@ -1,0 +1,28 @@
+# Fichiers à ignorer par git
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Sauvegardes et fichiers temporaires
+*.bak
+*.tmp
+*.swp
+*.swo
+
+# Dossiers spécifiques au projet
+backup/
+Pictures/
+
+# Fichiers de base de données
+*.sql
+*.csv
+
+# Fichiers de configuration sensibles
+config.php
+
+# Environnement
+.env
+
+# Autres
+node_modules/
