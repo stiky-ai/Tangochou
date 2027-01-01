@@ -17,12 +17,18 @@ Pictures/
 # Fichiers de base de données
 *.sql
 *.csv
+!api/migrations/
+!api/migrations/*.sql
 
 # Fichiers de configuration sensibles
 config.php
+api/config.local.php
 
 # Environnement
 .env
+frontend/.env.local
+frontend/dist/
+frontend/node_modules/
 
 # Autres
 node_modules/

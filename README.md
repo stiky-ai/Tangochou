@@ -1,27 +1,30 @@
 # Tangochou
 
-Projet web pour la gestion de vocabulaire japonais.
+Outil de révision du vocabulaire japonais, historiquement construit en PHP/MySQL.
 
-## Structure du projet
-- **PHP** : Fichiers principaux pour la logique serveur
-- **CSS/JS** : Styles et scripts côté client
-- **BDD/** : Fichiers de base de données et exports CSV
-- **backup/** : Sauvegardes
-- **Pictures/** : Images
+## Nouvelle architecture
 
-## Installation
-1. Cloner le dépôt
-2. Configurer un serveur web (Apache/Nginx) avec PHP
-3. Importer la base de données depuis `BDD/`
-4. Configurer les accès dans `config.php`
+- `frontend/` : nouvelle interface React + TypeScript + Vite, conçue pour être publiée comme site statique GitHub Pages.
+- `api/` : API PHP à héberger avec PHP sur AlwaysData ; elle est seule à se connecter à la base MySQL.
+- `Webpaper/` (dépôt séparé) : wallpaper HTML/JavaScript local qui pourra demander des cartes à l’API avec un jeton révocable en lecture seule.
+- Les anciens scripts PHP à la racine sont conservés pendant la migration ; ils ne sont pas inclus dans l’artefact Pages.
 
-## Utilisation
-- Accédez à `index.php` via votre navigateur
-- Inscrivez-vous ou connectez-vous
-- Utilisez les différentes fonctionnalités du site
+GitHub Pages ne peut pas exécuter PHP ou se connecter directement à MySQL. Ne placez jamais d’identifiants MySQL ou de jeton privé dans le code frontend. Voir [api/README.md](./api/README.md) pour préparer le service PHP.
 
-## Auteur
-- [Votre nom]
+## Développement frontend
 
-## Licence
-Ce projet est sous licence MIT (à adapter si besoin)
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Pour utiliser une autre URL d’API, copiez `frontend/.env.example` vers `frontend/.env.local` et modifiez `VITE_API_BASE_URL`. Le build de production est produit dans `frontend/dist`.
+
+## Publication GitHub Pages
+
+Le workflow `.github/workflows/pages.yml` publie uniquement `frontend/dist` lors d’un push sur `main`. Dans les paramètres du dépôt GitHub, choisissez **Settings > Pages > Build and deployment > GitHub Actions**. La première publication nécessite que l’API AlwaysData et ses origines CORS soient opérationnelles.
+
+## Ancienne application
+
+Les pages PHP et les fichiers SQL historiques restent présents à la racine pour préserver le service existant pendant la migration. Ne publiez pas la racine du dépôt sur Pages et ne basculez pas le site avant d’avoir migré les données, configuré l’API et vérifié les parcours.

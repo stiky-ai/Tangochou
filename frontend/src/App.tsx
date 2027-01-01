@@ -1,0 +1,487 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import {
+  ApiError,
+  apiRequest,
+  cardBack,
+  cardFront,
+  fetchCards,
+  fetchLyrics,
+  type CardKind,
+  type Lyrics,
+  type StudyCard,
+  type User,
+} from './api'
+import './App.css'
+
+const kinds: { id: CardKind; label: string }[] = [
+  { id: 'vocabulary', label: 'Vocabulaire' },
+  { id: 'kanji', label: 'Kanji' },
+  { id: 'hiragana', label: 'Hiragana' },
+]
+
+type Section = CardKind | 'free' | 'lyrics' | 'settings'
+type AuthResponse = { token: string; user: User }
+
+function App() {
+  const [token, setToken] = useState(() => sessionStorage.getItem('tangochou-session'))
+  const [user, setUser] = useState<User | null>(null)
+  const [section, setSection] = useState<Section>('vocabulary')
+  const [freeKind, setFreeKind] = useState<CardKind>('vocabulary')
+  const [freeCardId, setFreeCardId] = useState<number | null>(null)
+  const [mode, setMode] = useState<'due' | 'all'>('due')
+  const [cards, setCards] = useState<Record<CardKind, StudyCard[]>>({
+    vocabulary: [],
+    kanji: [],
+    hiragana: [],
+  })
+  const [lyrics, setLyrics] = useState<Lyrics[]>([])
+  const [index, setIndex] = useState(0)
+  const [answeredInSession, setAnsweredInSession] = useState<Set<number>>(() => new Set())
+  const [revealed, setRevealed] = useState(false)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
+  const [newToken, setNewToken] = useState('')
+  const [editingLyrics, setEditingLyrics] = useState<Lyrics | null>(null)
+  const [lyricsQuery, setLyricsQuery] = useState('')
+
+  const activeKind: CardKind = section === 'free'
+    ? freeKind
+    : section === 'vocabulary' || section === 'kanji' || section === 'hiragana' ? section : 'vocabulary'
+  const activeCards = cards[activeKind]
+  const reviewCards = useMemo(
+    () => mode === 'due'
+      ? activeCards.filter((card) => isDue(card) && !answeredInSession.has(card.id))
+      : activeCards,
+    [activeCards, answeredInSession, mode],
+  )
+  const activeCard = section === 'free'
+    ? (freeCardId === null ? undefined : activeCards.find((card) => card.id === freeCardId))
+      || activeCards[index % Math.max(activeCards.length, 1)]
+    : reviewCards[index]
+
+  function navigate(next: Section) {
+    setSection(next)
+    setIndex(0)
+    setRevealed(false)
+    setAnsweredInSession(new Set())
+    if (next !== 'free') setFreeCardId(null)
+  }
+
+  useEffect(() => {
+    if (!token) return
+    apiRequest<{ user: User }>('/auth/me', token)
+      .then(({ user: currentUser }) => setUser(currentUser))
+      .catch((error: unknown) => {
+        sessionStorage.removeItem('tangochou-session')
+        setToken(null)
+        setMessage(toMessage(error))
+      })
+  }, [token])
+
+  useEffect(() => {
+    if (!token || !user) return
+    let cancelled = false
+    const load = async () => {
+      setBusy(true)
+      try {
+        const [vocabularyCards, kanjiCards, hiraganaCards, songList] = await Promise.all([
+          fetchCards(token, 'vocabulary'),
+          fetchCards(token, 'kanji'),
+          fetchCards(token, 'hiragana'),
+          fetchLyrics(token),
+        ])
+        if (cancelled) return
+        setCards({
+          vocabulary: vocabularyCards,
+          kanji: kanjiCards,
+          hiragana: hiraganaCards,
+        })
+        setLyrics(songList)
+        setMessage('')
+      } catch (error) {
+        if (!cancelled) setMessage(toMessage(error))
+      } finally {
+        if (!cancelled) setBusy(false)
+      }
+    }
+    void load()
+    return () => { cancelled = true }
+  }, [token, user])
+
+  async function authenticate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    const form = new FormData(event.currentTarget)
+    try {
+      const endpoint = authMode === 'register' ? '/auth/register' : '/auth/login'
+      const response = await apiRequest<AuthResponse>(endpoint, null, {
+        method: 'POST',
+        body: {
+          username: form.get('username'),
+          password: form.get('password'),
+          ...(authMode === 'register' ? { email: form.get('email') } : {}),
+        },
+      })
+      sessionStorage.setItem('tangochou-session', response.token)
+      setToken(response.token)
+      setUser(response.user)
+    } catch (error) {
+      setMessage(toMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function signOut() {
+    if (token) {
+      try {
+        await apiRequest('/auth/logout', token, { method: 'POST' })
+      } catch (error) {
+        setMessage(toMessage(error))
+      }
+    }
+    sessionStorage.removeItem('tangochou-session')
+    setToken(null)
+    setUser(null)
+  }
+
+  async function answer(correct: boolean) {
+    if (!token || !activeCard) return
+    try {
+      await apiRequest(`/cards/${activeKind}/${activeCard.id}/progress`, token, {
+        method: 'PATCH',
+        body: { correct },
+      })
+      const updatedCards = await fetchCards(token, activeKind)
+      setIndex((value) => mode === 'due' ? value : (value + 1) % Math.max(reviewCards.length, 1))
+      setAnsweredInSession((current) => new Set(current).add(activeCard.id))
+      setRevealed(false)
+      setCards((current) => ({ ...current, [activeKind]: updatedCards }))
+      setMessage('')
+    } catch (error) {
+      setMessage(toMessage(error))
+    }
+  }
+
+  async function addCard(event: FormEvent<HTMLFormElement>, kind: 'vocabulary' | 'kanji') {
+    event.preventDefault()
+    if (!token) return
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const body = Object.fromEntries(form.entries())
+    setBusy(true)
+    try {
+      await apiRequest(`/cards/${kind}`, token, { method: 'POST', body })
+      const updated = await fetchCards(token, kind)
+      setCards((current) => ({ ...current, [kind]: updated }))
+      formElement.reset()
+      setMessage('Carte ajoutée à votre compte.')
+    } catch (error) {
+      setMessage(toMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveLyrics(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!token) return
+    const form = new FormData(event.currentTarget)
+    const body = Object.fromEntries(form.entries())
+    const path = editingLyrics ? `/lyrics/${editingLyrics.id}` : '/lyrics'
+    try {
+      await apiRequest(path, token, { method: editingLyrics ? 'PATCH' : 'POST', body })
+      setLyrics(await fetchLyrics(token))
+      setEditingLyrics(null)
+      setMessage('Paroles enregistrées.')
+    } catch (error) {
+      setMessage(toMessage(error))
+    }
+  }
+
+  async function manageWebpaperToken(action: 'create' | 'revoke') {
+    if (!token) return
+    try {
+      if (action === 'create') {
+        const result = await apiRequest<{ token: string }>('/tokens/webpaper', token, { method: 'POST' })
+        setNewToken(result.token)
+      } else {
+        await apiRequest('/tokens/webpaper', token, { method: 'DELETE' })
+        setNewToken('')
+      }
+      setMessage(action === 'create' ? 'Jeton créé. Copiez-le maintenant dans WebPaper.' : 'Jeton WebPaper révoqué.')
+    } catch (error) {
+      setMessage(toMessage(error))
+    }
+  }
+
+  if (!token || !user) {
+    return (
+      <main className="auth-shell">
+        <div className="brand-mark">た</div>
+        <p className="eyebrow">日本語 · MÉMORISATION</p>
+        <h1>Tangochou</h1>
+        <p className="auth-intro">Votre espace de révision du vocabulaire japonais.</p>
+        <form className="panel auth-form" onSubmit={authenticate}>
+          <label>Nom d’utilisateur<input name="username" autoComplete="username" required /></label>
+          <label>Mot de passe<input name="password" type="password" autoComplete="current-password" required /></label>
+          {authMode === 'register' && <label>E-mail<input name="email" type="email" autoComplete="email" required /></label>}
+          {message && <p className="notice error" role="alert">{message}</p>}
+          <button className="primary" type="submit" disabled={busy}>{authMode === 'register' ? 'Créer mon compte' : 'Se connecter'}</button>
+          <button className="subtle" type="button" disabled={busy} onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
+            {authMode === 'register' ? 'J’ai déjà un compte' : 'Créer un compte'}
+          </button>
+        </form>
+        <p className="muted small">Les nouveaux comptes nécessitent un mot de passe d’au moins 10 caractères.</p>
+      </main>
+    )
+  }
+
+  const title = section === 'free'
+    ? 'Carte libre'
+    : section === 'lyrics'
+      ? 'Paroles'
+      : section === 'settings'
+        ? 'WebPaper'
+        : kinds.find((kind) => kind.id === section)?.label || 'Révision'
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('vocabulary') }}>
+          <span className="brand-mark small-mark">た</span>
+          <span>Tangochou<small>日本語のノート</small></span>
+        </a>
+        <p className="nav-label">APPRENDRE</p>
+        <nav aria-label="Navigation principale">
+          {kinds.map((kind) => (
+            <button key={kind.id} className={section === kind.id ? 'nav-item selected' : 'nav-item'} onClick={() => navigate(kind.id)}>
+              <span className="nav-icon">{kind.id === 'vocabulary' ? '語' : kind.id === 'kanji' ? '字' : 'あ'}</span>
+              {kind.label}
+              <span className="nav-count">{cards[kind.id].length}</span>
+            </button>
+          ))}
+          <button className={section === 'free' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('free')}>
+            <span className="nav-icon">◇</span>Carte libre
+          </button>
+          <button className={section === 'lyrics' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('lyrics')}>
+            <span className="nav-icon">♫</span>Paroles
+          </button>
+          <button className={section === 'settings' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('settings')}>
+            <span className="nav-icon">↗</span>Connexion WebPaper
+          </button>
+        </nav>
+        <div className="sidebar-bottom">
+          <span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span>
+          <span className="user-name">{user.username}<small>{user.isAdmin ? 'Administrateur' : 'Compte personnel'}</small></span>
+          <button className="icon-button" type="button" onClick={() => void signOut()} aria-label="Se déconnecter" title="Se déconnecter">↪</button>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <div><p className="eyebrow">TANGOCHOU / {title.toUpperCase()}</p><h1>{title}</h1></div>
+          <div className="top-actions">
+            {section !== 'free' && section !== 'settings' && section !== 'lyrics' &&
+              <label className="mode-select">Entraînement
+                <select value={mode} onChange={(event) => {
+                  setMode(event.target.value as 'due' | 'all')
+                  setIndex(0)
+                  setRevealed(false)
+                  setAnsweredInSession(new Set())
+                }}>
+                  <option value="due">À réviser</option><option value="all">Toutes les cartes</option>
+                </select>
+              </label>}
+          </div>
+        </header>
+
+        {message && <p className="notice" role="status">{message}</p>}
+        {busy && <p className="loading" role="status">Synchronisation avec Tangochou…</p>}
+
+        {section === 'free' && (
+          <section className="study-layout">
+            <div className="section-heading">
+              <div><p className="eyebrow">SANS PRESSION</p><h2>Une carte à la fois</h2></div>
+              <label className="mode-select">Type de carte
+                <select value={freeKind} onChange={(event) => { setFreeKind(event.target.value as CardKind); setFreeCardId(null); setIndex(0); setRevealed(false) }}>
+                  {kinds.map((kind) => <option value={kind.id} key={kind.id}>{kind.label}</option>)}
+                </select>
+              </label>
+            </div>
+            {activeCard ? <Flashcard card={activeCard} kind={activeKind} revealed={revealed} onReveal={() => setRevealed(true)} onNext={() => {
+              setIndex(activeCards.findIndex((card) => card.id === activeCard.id) + 1)
+              setFreeCardId(null)
+              setRevealed(false)
+            }} free /> : <EmptyState text="Aucune carte disponible pour ce type." />}
+          </section>
+        )}
+
+        {section !== 'free' && kinds.some((kind) => kind.id === section) && (
+          <section className="study-layout">
+            <div className="section-heading">
+              <div><p className="eyebrow">{mode === 'due' ? 'RÉVISION ESPACÉE' : 'VOTRE COLLECTION'}</p><h2>{reviewCards.length ? `${reviewCards.length} cartes ${mode === 'due' ? 'à réviser' : 'au total'}` : 'Tout est à jour'}</h2></div>
+              <span className="muted">{activeCards.length} dans la collection</span>
+            </div>
+            {activeCard
+              ? <Flashcard card={activeCard} kind={activeKind} revealed={revealed} onReveal={() => setRevealed(true)} onNext={() => { setIndex((value) => (value + 1) % Math.max(reviewCards.length, 1)); setRevealed(false) }} onAnswer={(correct) => void answer(correct)} />
+              : <EmptyState text={mode === 'due' ? 'Aucune révision en attente. Vous pouvez revoir toute la collection.' : 'Ajoutez votre première carte ci-dessous.'} />}
+            {activeKind !== 'hiragana' && <AddCardForm kind={activeKind} busy={busy} onSubmit={addCard} />}
+            <CardCollection cards={activeCards} kind={activeKind} onSelect={(selected) => {
+              setFreeKind(activeKind)
+              setFreeCardId(selected.id)
+              navigate('free')
+              setRevealed(true)
+            }} />
+          </section>
+        )}
+
+        {section === 'lyrics' && (
+          <section className="panel lyrics-panel">
+            <div className="section-heading"><div><p className="eyebrow">ÉCOUTER ET LIRE</p><h2>Bibliothèque de paroles</h2></div>
+              <label className="search-field">Rechercher<input type="search" value={lyricsQuery} onChange={(event) => setLyricsQuery(event.target.value)} placeholder="Titre ou tag" /></label>
+              <span className="muted">{lyrics.length} chansons</span></div>
+            {user.isAdmin && <LyricsForm key={editingLyrics?.id || 'new'} lyrics={editingLyrics} onCancel={() => setEditingLyrics(null)} onSubmit={saveLyrics} />}
+            <div className="lyrics-list">
+              {lyrics.filter((song) => `${song.title} ${song.tags}`.toLocaleLowerCase().includes(lyricsQuery.toLocaleLowerCase())).map((song) => <article className="lyrics-item" key={song.id}>
+                <div><h3>{song.title}</h3><p>{song.tags}</p></div>
+                <details><summary>Afficher</summary><p className="japanese-text">{song.original_print || song.original}</p><p>{song.romaji_print || song.romaji}</p></details>
+                {user.isAdmin && <button className="subtle" onClick={() => setEditingLyrics(song)}>Modifier</button>}
+              </article>)}
+              {!lyrics.length && <EmptyState text="Aucune parole disponible." />}
+            </div>
+          </section>
+        )}
+
+        {section === 'settings' && (
+          <section className="settings-grid">
+            <div className="panel settings-copy"><p className="eyebrow">WALLPAPER ENGINE</p><h2>Relier WebPaper</h2><p>Créez un jeton en lecture seule pour afficher une carte aléatoire de votre vocabulaire dans WebPaper. Il ne donne accès ni à votre mot de passe, ni à vos autres données de compte.</p><button className="primary" onClick={() => void manageWebpaperToken('create')}>Créer / renouveler le jeton</button><button className="danger-link" onClick={() => void manageWebpaperToken('revoke')}>Révoquer le jeton actif</button>
+              {newToken && <div className="token-box"><label>Copiez ce jeton dans les réglages locaux de WebPaper. Il ne sera plus affiché après avoir quitté cette page.<textarea readOnly value={newToken} onFocus={(event) => event.currentTarget.select()} /></label><button className="subtle" onClick={() => {
+                void navigator.clipboard.writeText(newToken).then(() => setMessage('Jeton copié.')).catch(() => setMessage('Copiez le jeton depuis le champ de texte.'));
+              }}>Copier le jeton</button></div>}
+            </div>
+            <div className="panel settings-note"><span className="note-icon">i</span><h3>Confidentialité du jeton</h3><p>Le jeton est conservé localement dans WebPaper et stocké sous forme hachée côté API. Vous pouvez le révoquer ici à tout moment. Ne le publiez pas dans un dépôt Git.</p></div>
+          </section>
+        )}
+      </main>
+    </div>
+  )
+}
+
+function isDue(card: StudyCard): boolean {
+  if (card.state >= 5 || !card.lastTime || card.lastTime === 'no') return card.state < 5
+  const due = new Date(`${card.lastTime}T00:00:00`)
+  due.setDate(due.getDate() + card.state)
+  return due <= new Date(new Date().toDateString())
+}
+
+function Flashcard(props: {
+  card: StudyCard
+  kind: CardKind
+  revealed: boolean
+  free?: boolean
+  onReveal: () => void
+  onNext: () => void
+  onAnswer?: (correct: boolean) => void
+}) {
+  const { card, kind, revealed, free = false, onReveal, onNext, onAnswer } = props
+  return (
+    <article className="flashcard">
+      <div className="card-topline"><span className="card-kind">{kinds.find((item) => item.id === kind)?.label}</span><span className="card-state">Niveau {card.state}</span></div>
+      <div className="card-face">
+        <p className="card-word">{cardFront(card, kind)}</p>
+        {revealed
+          ? <div className="card-answer">{cardBack(card, kind).map((line) => <p key={line}>{line}</p>)}</div>
+          : <p className="reveal-hint">Prenez un instant pour retrouver la réponse.</p>}
+      </div>
+      {!revealed
+        ? <button className="primary reveal-button" onClick={onReveal}>Révéler la réponse</button>
+        : free
+          ? <button className="primary reveal-button" onClick={onNext}>Carte suivante <span aria-hidden="true">→</span></button>
+          : <div className="answer-actions"><button className="secondary" onClick={() => onAnswer?.(false)}>À revoir</button><button className="primary" onClick={() => onAnswer?.(true)}>Je connais <span aria-hidden="true">→</span></button></div>}
+    </article>
+  )
+}
+
+function AddCardForm(props: {
+  kind: 'vocabulary' | 'kanji'
+  busy: boolean
+  onSubmit: (event: FormEvent<HTMLFormElement>, kind: 'vocabulary' | 'kanji') => void
+}) {
+  const isVocabulary = props.kind === 'vocabulary'
+  return (
+    <details className="add-card">
+      <summary>Ajouter une carte</summary>
+      <form className="form-grid" onSubmit={(event) => props.onSubmit(event, props.kind)}>
+        {isVocabulary
+          ? <>
+            <label>Mot japonais<input name="word" required /></label><label>Lecture<input name="reading" required /></label>
+            <label>Niveau JLPT<input name="jlpt" placeholder="jlpt-n5" required /></label><label>Sens<input name="meaning" required /></label>
+            <label className="full-width">Détails des kanji<input name="kanjis" placeholder="漢字/sens;" /></label>
+            <label>Exemple japonais<textarea name="phrase_simple_jp" /></label>
+            <label>Furigana<textarea name="phrase_simple_furigana" /></label>
+            <label>Traduction de l’exemple<textarea name="phrase_simple_fr" /></label>
+            <label>Exemple avancé<textarea name="phrase_complexe_jp" /></label>
+            <label>Furigana avancé<textarea name="phrase_complexe_furigana" /></label>
+            <label>Traduction avancée<textarea name="phrase_complexe_fr" /></label>
+          </>
+          : <>
+            <label>Kanji<input name="kanji" required /></label><label>Sens<input name="meaning" required /></label>
+            <label>Kunyomi<input name="kunyomi" /></label><label>Onyomi<input name="onyomi" /></label>
+          </>}
+        <button className="primary" type="submit" disabled={props.busy}>Ajouter à mon compte</button>
+      </form>
+    </details>
+  )
+}
+
+function CardCollection(props: { cards: StudyCard[]; kind: CardKind; onSelect: (card: StudyCard) => void }) {
+  const [query, setQuery] = useState('')
+  const visibleCards = props.cards.filter((card) => [
+    cardFront(card, props.kind),
+    ...cardBack(card, props.kind),
+  ].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+
+  return (
+    <details className="collection">
+      <summary>Parcourir la collection <span>{props.cards.length}</span></summary>
+      <label className="search-field collection-search">Rechercher une carte<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mot, lecture ou sens" /></label>
+      <div className="collection-grid">
+        {visibleCards.map((card) => <button key={card.id} onClick={() => props.onSelect(card)}>
+          <strong>{cardFront(card, props.kind)}</strong><span>{cardBack(card, props.kind)[0] || ''}</span>
+        </button>)}
+      </div>
+    </details>
+  )
+}
+
+function LyricsForm(props: { lyrics: Lyrics | null; onCancel: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
+  return (
+    <details className="add-card" open>
+      <summary>{props.lyrics ? 'Modifier les paroles' : 'Ajouter des paroles'}</summary>
+      <form className="lyrics-form" onSubmit={props.onSubmit}>
+        <label>Titre<input name="title" defaultValue={props.lyrics?.title || ''} required /></label>
+        <label>Tags<input name="tags" defaultValue={props.lyrics?.tags || ''} /></label>
+        <label>Texte original<textarea name="original" defaultValue={props.lyrics?.original || ''} required /></label>
+        <label>Texte affiché<textarea name="original_print" defaultValue={props.lyrics?.original_print || ''} /></label>
+        <label>Romaji<textarea name="romaji" defaultValue={props.lyrics?.romaji || ''} required /></label>
+        <label>Romaji affiché<textarea name="romaji_print" defaultValue={props.lyrics?.romaji_print || ''} /></label>
+        <div className="form-actions"><button className="primary" type="submit">Enregistrer</button>{props.lyrics && <button className="subtle" type="button" onClick={props.onCancel}>Annuler</button>}</div>
+      </form>
+    </details>
+  )
+}
+
+function EmptyState({ text }: { text: string }) {
+  return <div className="empty-state"><span>ō</span><p>{text}</p></div>
+}
+
+function toMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message
+  if (error instanceof TypeError) return 'Impossible de joindre l’API Tangochou. Vérifiez la connexion et la configuration du service.'
+  return 'Une erreur inattendue est survenue.'
+}
+
+export default App
