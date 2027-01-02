@@ -17,4 +17,4 @@ Le workflow GitHub Actions de la racine exécute `npm ci` et `npm run build`, pu
 
 La version publique se connecte automatiquement au compte Stiky. Tout visiteur peut consulter et modifier ses cartes, sa progression, ses paroles et ses jetons WebPaper ; ne réutilisez pas ce mode pour un compte contenant des données privées.
 
-L’interface reprend la texture cuir, le logo et les couleurs de progression du site historique. L’accueil affiche la collection de vocabulaire, l’ajout rapide de mots et de kanji, et un accès aux modes de révision.
+L’interface reprend la texture cuir, l’icône carrée du site et les couleurs de progression du legacy. L’accueil affiche la collection de vocabulaire ; les panneaux d’ajout rapide sont repliables. La navigation horizontale sticky se compacte au scroll et s’étend au clic. Un clic sur une flashcard alterne question et réponse.

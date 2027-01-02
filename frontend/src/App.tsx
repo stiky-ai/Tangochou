@@ -27,6 +27,7 @@ function App() {
   const [token, setToken] = useState(() => localStorage.getItem('tangochou-session'))
   const [user, setUser] = useState<User | null>(null)
   const [authPending, setAuthPending] = useState(true)
+  const [headerExpanded, setHeaderExpanded] = useState(() => window.scrollY <= 48)
   const [section, setSection] = useState<Section>('home')
   const [freeKind, setFreeKind] = useState<CardKind>('vocabulary')
   const [freeCardId, setFreeCardId] = useState<number | null>(null)
@@ -68,6 +69,12 @@ function App() {
     setAnsweredInSession(new Set())
     if (next !== 'free') setFreeCardId(null)
   }
+
+  useEffect(() => {
+    const compactHeaderOnScroll = () => setHeaderExpanded(window.scrollY <= 48)
+    window.addEventListener('scroll', compactHeaderOnScroll, { passive: true })
+    return () => window.removeEventListener('scroll', compactHeaderOnScroll)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -212,7 +219,7 @@ function App() {
   if (!token || !user) {
     return (
       <main className="auth-shell">
-        <img className="auth-logo" src={`${import.meta.env.BASE_URL}tangochou-logo.png`} alt="Tangochou" />
+        <img className="auth-logo" src={`${import.meta.env.BASE_URL}tangochou-icon.png`} alt="Tangochou" />
         <p className="eyebrow">日本語 · MÉMORISATION</p>
         <h1>Tangochou</h1>
         <p className="auth-intro">Connexion automatique au compte Stiky…</p>
@@ -237,42 +244,37 @@ function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('home') }}>
-          <img className="brand-logo" src={`${import.meta.env.BASE_URL}tangochou-logo.png`} alt="" />
-          <span>Tangochou<small>日本語のノート</small></span>
-        </a>
-        <p className="nav-label">COLLECTION</p>
-        <nav aria-label="Navigation principale">
-          <button className={section === 'home' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('home')}>
-            <span className="nav-icon">語</span>Accueil
-            <span className="nav-count">{cards.vocabulary.length}</span>
+      <header className={`app-header${headerExpanded ? ' expanded' : ' compact'}`}>
+        <div className="header-inner">
+          <button className="brand-icon" type="button" aria-label="Tangochou — Accueil" onClick={() => navigate('home')}>
+            <img src={`${import.meta.env.BASE_URL}tangochou-icon.png`} alt="" />
           </button>
-        </nav>
-        <p className="nav-label nav-subheading">RÉVISER</p>
-        <nav aria-label="Révision">
-          {kinds.map((kind) => (
-            <button key={kind.id} className={section === kind.id ? 'nav-item selected' : 'nav-item'} onClick={() => navigate(kind.id)}>
-              <span className="nav-icon">{kind.id === 'vocabulary' ? '語' : kind.id === 'kanji' ? '字' : 'あ'}</span>
-              {kind.label}
-              <span className="nav-count">{cards[kind.id].length}</span>
+          <nav className="primary-nav" id="site-navigation" aria-label="Navigation principale">
+            <button className={section === 'home' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('home')}>
+              Accueil<span className="nav-count">{cards.vocabulary.length}</span>
             </button>
-          ))}
-          <button className={section === 'free' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('free')}>
-            <span className="nav-icon">◇</span>Carte libre
+            {kinds.map((kind) => (
+              <button key={kind.id} className={section === kind.id ? 'nav-item selected' : 'nav-item'} onClick={() => navigate(kind.id)}>
+                {kind.label}<span className="nav-count">{cards[kind.id].length}</span>
+              </button>
+            ))}
+            <button className={section === 'free' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('free')}>Carte libre</button>
+            <button className={section === 'lyrics' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('lyrics')}>Paroles</button>
+            <button className={section === 'settings' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('settings')}>WebPaper</button>
+          </nav>
+          <div className="header-user"><span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span><span>{user.username}</span></div>
+          <button
+            className="header-toggle"
+            type="button"
+            aria-label={headerExpanded ? 'Réduire la navigation' : 'Étendre la navigation'}
+            aria-controls="site-navigation"
+            aria-expanded={headerExpanded}
+            onClick={() => setHeaderExpanded((expanded) => !expanded)}
+          >
+            <span aria-hidden="true">{headerExpanded ? '⌃' : '⌄'}</span>
           </button>
-          <button className={section === 'lyrics' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('lyrics')}>
-            <span className="nav-icon">♫</span>Paroles
-          </button>
-          <button className={section === 'settings' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('settings')}>
-            <span className="nav-icon">↗</span>Connexion WebPaper
-          </button>
-        </nav>
-        <div className="sidebar-bottom">
-          <span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span className="user-name">{user.username}<small>Compte public · {user.isAdmin ? 'administrateur' : 'accès partagé'}</small></span>
         </div>
-      </aside>
+      </header>
 
       <main className="main-content">
         <header className="topbar">
@@ -330,7 +332,7 @@ function App() {
                 </select>
               </label>
             </div>
-            {activeCard ? <Flashcard card={activeCard} kind={activeKind} revealed={revealed} onReveal={() => setRevealed(true)} onNext={() => {
+            {activeCard ? <Flashcard card={activeCard} kind={activeKind} revealed={revealed} onToggleReveal={() => setRevealed((visible) => !visible)} onNext={() => {
               setIndex(activeCards.findIndex((card) => card.id === activeCard.id) + 1)
               setFreeCardId(null)
               setRevealed(false)
@@ -345,7 +347,7 @@ function App() {
               <span className="muted">{activeCards.length} dans la collection</span>
             </div>
             {activeCard
-              ? <Flashcard card={activeCard} kind={activeKind} revealed={revealed} onReveal={() => setRevealed(true)} onNext={() => { setIndex((value) => (value + 1) % Math.max(reviewCards.length, 1)); setRevealed(false) }} onAnswer={(correct) => void answer(correct)} />
+              ? <Flashcard card={activeCard} kind={activeKind} revealed={revealed} onToggleReveal={() => setRevealed((visible) => !visible)} onNext={() => { setIndex((value) => (value + 1) % Math.max(reviewCards.length, 1)); setRevealed(false) }} onAnswer={(correct) => void answer(correct)} />
               : <EmptyState text={mode === 'due' ? 'Aucune révision en attente. Vous pouvez revoir toute la collection.' : 'Ajoutez votre première carte ci-dessous.'} />}
             {activeKind !== 'hiragana' && <AddCardForm kind={activeKind} busy={busy} onSubmit={addCard} />}
             <CardCollection cards={activeCards} kind={activeKind} onSelect={(selected) => {
@@ -445,8 +447,9 @@ function QuickAddForm(props: {
 }) {
   const vocabulary = props.kind === 'vocabulary'
   return (
-    <form className="quick-add panel" onSubmit={(event) => props.onSubmit(event, props.kind)}>
-      <div className="quick-add-title"><span className="nav-icon">{vocabulary ? '語' : '字'}</span><h3>{vocabulary ? 'Ajouter un mot' : 'Ajouter un kanji'}</h3></div>
+    <details className="quick-add panel">
+      <summary><span className="quick-add-title"><span className="nav-icon">{vocabulary ? '語' : '字'}</span><span>{vocabulary ? 'Ajouter un mot' : 'Ajouter un kanji'}</span><span className="quick-add-toggle" aria-hidden="true">＋</span></span></summary>
+      <form onSubmit={(event) => props.onSubmit(event, props.kind)}>
       {vocabulary
         ? <>
           <label>Mot<input name="word" autoComplete="off" required placeholder="例：感じる" /></label>
@@ -460,7 +463,8 @@ function QuickAddForm(props: {
           <div className="quick-add-row"><label>Kunyomi<input name="kunyomi" autoComplete="off" placeholder="かん" /></label><label>Onyomi<input name="onyomi" autoComplete="off" placeholder="カン" /></label></div>
         </>}
       <button className="secondary" type="submit" disabled={props.busy}>Ajouter <span aria-hidden="true">＋</span></button>
-    </form>
+      </form>
+    </details>
   )
 }
 
@@ -469,25 +473,35 @@ function Flashcard(props: {
   kind: CardKind
   revealed: boolean
   free?: boolean
-  onReveal: () => void
+  onToggleReveal: () => void
   onNext: () => void
   onAnswer?: (correct: boolean) => void
 }) {
-  const { card, kind, revealed, free = false, onReveal, onNext, onAnswer } = props
+  const { card, kind, revealed, free = false, onToggleReveal, onNext, onAnswer } = props
   return (
     <article className="flashcard">
       <div className="card-topline"><span className="card-kind">{kinds.find((item) => item.id === kind)?.label}</span><span className="card-state">Niveau {card.state}</span></div>
-      <div className="card-face">
+      <div
+        className="card-face"
+        role="button"
+        tabIndex={0}
+        aria-label={revealed ? 'Masquer la réponse' : 'Révéler la réponse'}
+        onClick={onToggleReveal}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            onToggleReveal()
+          }
+        }}
+      >
         <p className="card-word">{cardFront(card, kind)}</p>
         {revealed
           ? <FlashcardAnswer card={card} kind={kind} />
-          : <p className="reveal-hint">Prenez un instant pour retrouver la réponse.</p>}
+          : <p className="reveal-hint">Cliquer pour révéler la réponse</p>}
       </div>
-      {!revealed
-        ? <button className="primary reveal-button" onClick={onReveal}>Révéler la réponse</button>
-        : free
+      {revealed && (free
           ? <button className="primary reveal-button" onClick={onNext}>Carte suivante <span aria-hidden="true">→</span></button>
-          : <div className="answer-actions"><button className="secondary" onClick={() => onAnswer?.(false)}>À revoir</button><button className="primary" onClick={() => onAnswer?.(true)}>Je connais <span aria-hidden="true">→</span></button></div>}
+          : <div className="answer-actions"><button className="secondary review-no" onClick={() => onAnswer?.(false)}>À revoir</button><button className="primary review-yes" onClick={() => onAnswer?.(true)}>Je connais <span aria-hidden="true">→</span></button></div>)}
     </article>
   )
 }

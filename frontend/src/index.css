@@ -10,12 +10,12 @@
   --meaning: #83c9f2;
   --example: #6bdb78;
   --advanced: #ff9e46;
-  --state-0: #ef796a;
-  --state-1: #ee9b5b;
-  --state-2: #eebb62;
-  --state-3: #e6d96b;
-  --state-4: #b8d76c;
-  --state-5: #88cf70;
+  --state-0: rgb(255 64 0);
+  --state-1: rgb(255 128 0);
+  --state-2: rgb(255 191 0);
+  --state-3: rgb(255 255 0);
+  --state-4: rgb(191 255 0);
+  --state-5: rgb(128 255 0);
   --sans: Verdana, 'ヒラギノ角ゴ ProN', 'Yu Gothic', Meiryo, sans-serif;
   --serif: 'Yu Mincho', 'Noto Serif JP', Georgia, serif;
   font-family: var(--sans);
