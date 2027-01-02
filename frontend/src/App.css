@@ -6,12 +6,17 @@
 .app-header.compact .header-user { display: none; }
 .brand-icon { flex: 0 0 40px; width: 40px; height: 40px; overflow: hidden; border: 0; border-radius: 50%; background: transparent; padding: 0; cursor: pointer; }
 .brand-icon img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.primary-nav { min-width: 0; flex: 1; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 25%) transparent; }
+.primary-nav { min-width: 0; flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; overflow: visible; }
 .app-header.compact .primary-nav { display: none; }
 .nav-item { flex: 0 0 auto; appearance: none; border: 1px solid transparent; background: transparent; color: #d0cdc7; cursor: pointer; min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 8px; font: inherit; font-size: 11px; transition: background .15s ease, color .15s ease, border-color .15s ease; white-space: nowrap; }
 .nav-item:hover { background: rgb(255 255 255 / 8%); color: #fff; }
 .nav-item.selected { color: #fff; background: rgb(241 59 55 / 15%); border-color: rgb(241 59 55 / 30%); font-weight: 700; }
 .nav-count { color: #a09e99; font-size: 10px; }
+.nav-more { position: relative; flex: 0 0 auto; }
+.nav-caret { color: #a09e99; font-size: 10px; }
+.nav-dropdown { position: absolute; top: calc(100% + 4px); right: 0; z-index: 12; display: none; min-width: 150px; padding: 5px; background: #101111; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 28px rgb(0 0 0 / 45%); }
+.nav-more:hover .nav-dropdown,.nav-more:focus-within .nav-dropdown,.nav-more.open .nav-dropdown { display: grid; gap: 2px; }
+.nav-dropdown .nav-item { width: 100%; }
 .header-user { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; color: #e4dfd7; font-size: 11px; }
 .avatar { background: #342c2b; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #ff9189; }
 .header-toggle { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: rgb(255 255 255 / 6%); color: #f4f1ed; font-size: 18px; cursor: pointer; }
@@ -92,6 +97,14 @@ input:focus,textarea:focus,select:focus { border-color: #bd6d64; }
 .vocab-pill.state-3 { background: var(--state-3); }
 .vocab-pill.state-4 { background: var(--state-4); }
 .vocab-pill.state-5 { background: var(--state-5); }
+.selected-word-details { margin: 0 0 25px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "word reading meaning" "level . ."; align-items: center; gap: 10px 22px; }
+.selected-word-title { grid-area: word; display: flex; flex-wrap: wrap; font: 500 clamp(24px, 4vw, 32px)/1.2 var(--serif); margin: 0; }
+.selected-word-kanji { color: #f6f4ef; }
+.selected-word-reading { grid-area: reading; margin: 0; }
+.selected-word-meaning { grid-area: meaning; margin: 0; }
+.selected-word-level { grid-area: level; margin: 0; font-size: 11px; letter-spacing: .08em; }
+.selected-word-related { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 3px; color: #f6f4ef; font-size: 12px; }
+.selected-word-related > span { white-space: pre-wrap; }
 .empty-state { min-height: 190px; border: 1px dashed rgb(255 255 255 / 27%); border-radius: 10px; display: grid; place-content: center; text-align: center; color: var(--muted); }
 .empty-state span { color: #b96860; font: 48px var(--serif); text-align: center; }
 .empty-state p { max-width: 320px; font-size: 12px; }
@@ -172,6 +185,7 @@ input:focus,textarea:focus,select:focus { border-color: #bd6d64; }
   .mode-select { font-size: 10px; }
   .mode-select select { max-width: 150px; font-size: 10px; }
   .home-intro { align-items: start; }
+  .selected-word-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-areas: "word reading" "level meaning"; gap: 9px 12px; }
   .quick-add { padding: 0; }
   .quick-add-row { gap: 8px; }
   .vocab-cloud { justify-content: flex-start; gap: 8px 6px; }

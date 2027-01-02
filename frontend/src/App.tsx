@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ApiError,
   apiRequest,
@@ -22,15 +22,27 @@ const statusNames = ['nouveau', 'fragile', 'en cours', 'en progrès', 'presque a
 
 type Section = CardKind | 'home' | 'free' | 'lyrics' | 'settings'
 type AuthResponse = { token: string; user: User }
+const sections = new Set<string>(['home', ...kinds.map((kind) => kind.id), 'free', 'lyrics', 'settings'])
+
+function isSection(value: unknown): value is Section {
+  return typeof value === 'string' && sections.has(value)
+}
+
+function getHistorySection(): Section {
+  const value = window.history.state?.tangochouSection
+  return isSection(value) ? value : 'home'
+}
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem('tangochou-session'))
   const [user, setUser] = useState<User | null>(null)
   const [authPending, setAuthPending] = useState(true)
   const [headerExpanded, setHeaderExpanded] = useState(() => window.scrollY <= 48)
-  const [section, setSection] = useState<Section>('home')
+  const [section, setSection] = useState<Section>(getHistorySection)
   const [freeKind, setFreeKind] = useState<CardKind>('vocabulary')
   const [freeCardId, setFreeCardId] = useState<number | null>(null)
+  const [selectedWord, setSelectedWord] = useState<StudyCard | null>(null)
+  const [otherMenuOpen, setOtherMenuOpen] = useState(false)
   const [mode, setMode] = useState<'due' | 'all'>('due')
   const [cards, setCards] = useState<Record<CardKind, StudyCard[]>>({
     vocabulary: [],
@@ -62,13 +74,26 @@ function App() {
       || activeCards[index % Math.max(activeCards.length, 1)]
     : reviewCards[index]
 
-  function navigate(next: Section) {
+  const navigate = useCallback((next: Section, recordHistory = true) => {
+    if (recordHistory && next !== section) {
+      window.history.pushState({ tangochouSection: next }, '', window.location.href)
+    }
     setSection(next)
     setIndex(0)
     setRevealed(false)
     setAnsweredInSession(new Set())
+    setSelectedWord(null)
     if (next !== 'free') setFreeCardId(null)
-  }
+  }, [section])
+
+  useEffect(() => {
+    const restoreSection = (event: PopStateEvent) => {
+      const next = isSection(event.state?.tangochouSection) ? event.state.tangochouSection : 'home'
+      navigate(next, false)
+    }
+    window.addEventListener('popstate', restoreSection)
+    return () => window.removeEventListener('popstate', restoreSection)
+  }, [navigate])
 
   useEffect(() => {
     const compactHeaderOnScroll = () => setHeaderExpanded(window.scrollY <= 48)
@@ -258,9 +283,38 @@ function App() {
                 {kind.label}<span className="nav-count">{cards[kind.id].length}</span>
               </button>
             ))}
-            <button className={section === 'free' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('free')}>Carte libre</button>
-            <button className={section === 'lyrics' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('lyrics')}>Paroles</button>
-            <button className={section === 'settings' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('settings')}>WebPaper</button>
+            <div
+              className={`nav-more${otherMenuOpen ? ' open' : ''}`}
+              onPointerEnter={(event) => { if (event.pointerType === 'mouse') setOtherMenuOpen(true) }}
+              onPointerLeave={(event) => { if (event.pointerType === 'mouse') setOtherMenuOpen(false) }}
+              onBlur={(event) => {
+                if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                  setOtherMenuOpen(false)
+                }
+              }}
+            >
+              <button
+                className={section === 'free' || section === 'lyrics' || section === 'settings' ? 'nav-item selected' : 'nav-item'}
+                type="button"
+                aria-controls="other-navigation"
+                aria-expanded={otherMenuOpen}
+                onFocus={() => setOtherMenuOpen(true)}
+                onClick={() => setOtherMenuOpen(true)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setOtherMenuOpen(false)
+                    event.currentTarget.blur()
+                  }
+                }}
+              >
+                Autre<span className="nav-caret" aria-hidden="true">⌄</span>
+              </button>
+              <div className="nav-dropdown" id="other-navigation">
+                <button className={section === 'free' ? 'nav-item selected' : 'nav-item'} type="button" onClick={(event) => { navigate('free'); setOtherMenuOpen(false); event.currentTarget.blur() }}>Carte libre</button>
+                <button className={section === 'lyrics' ? 'nav-item selected' : 'nav-item'} type="button" onClick={(event) => { navigate('lyrics'); setOtherMenuOpen(false); event.currentTarget.blur() }}>Paroles</button>
+                <button className={section === 'settings' ? 'nav-item selected' : 'nav-item'} type="button" onClick={(event) => { navigate('settings'); setOtherMenuOpen(false); event.currentTarget.blur() }}>WebPaper</button>
+              </div>
+            </div>
           </nav>
           <div className="header-user"><span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span><span>{user.username}</span></div>
           <button
@@ -301,23 +355,19 @@ function App() {
         {section === 'home' && (
           <section className="home-layout">
             <div className="home-intro">
-              <div><p className="eyebrow">VOTRE COLLECTION</p><h2>Un mot après l’autre.</h2><p>Ajoutez une carte ou choisissez un mot pour le révéler.</p></div>
+              <div><p className="eyebrow">VOTRE COLLECTION</p><h2>Un mot après l’autre.</h2><p>Ajoutez une carte ou choisissez un mot pour afficher ses informations.</p></div>
               <div className="collection-total"><strong>{cards.vocabulary.length}</strong><span>mots</span></div>
             </div>
             <div className="quick-add-grid">
               <QuickAddForm kind="vocabulary" busy={busy} onSubmit={addCard} />
               <QuickAddForm kind="kanji" busy={busy} onSubmit={addCard} />
             </div>
+            {selectedWord && <SelectedWordDetails card={selectedWord} />}
             <CardCollection
               cards={cards.vocabulary}
               kind="vocabulary"
               expanded
-              onSelect={(selected) => {
-                setFreeKind('vocabulary')
-                setFreeCardId(selected.id)
-                navigate('free')
-                setRevealed(true)
-              }}
+              onSelect={setSelectedWord}
             />
           </section>
         )}
@@ -403,12 +453,37 @@ function statusLabel(state: number): string {
   return `Niveau ${level} · ${statusNames[level]}`
 }
 
+function getKanjiMeanings(card: StudyCard) {
+  return (card.kanjis || '').split(';').filter(Boolean).map((entry) => {
+    const [kanji, ...meaning] = entry.split('/')
+    return { kanji, meaning: meaning.join('/') }
+  })
+}
+
+function SelectedWordDetails({ card }: { card: StudyCard }) {
+  const kanjiMeanings = getKanjiMeanings(card)
+  return (
+    <section className="selected-word-details panel" aria-label={`Informations sur ${card.word || 'le mot'}`} aria-live="polite">
+      <h2 className="selected-word-title">
+        {Array.from(card.word || '').map((character, index) => (
+          <span className={/[\u3400-\u4DBF\u4E00-\u9FFF]/.test(character) ? 'selected-word-kanji' : 'answer-reading'} key={`${character}-${index}`}>{character}</span>
+        ))}
+      </h2>
+      {card.reading && <p className="selected-word-reading answer-reading">{card.reading}</p>}
+      {card.meaning && <p className="selected-word-meaning answer-meaning">{card.meaning}</p>}
+      {card.jlpt && <p className="selected-word-level answer-meaning">{card.jlpt}</p>}
+      {kanjiMeanings.length > 0 && <div className="selected-word-related">
+        {kanjiMeanings.map((item, index) => <span key={`${item.kanji}-${index}`}>
+          <strong>{item.kanji}</strong>{item.meaning && <> · <span className="answer-meaning">{item.meaning}</span></>}
+        </span>)}
+      </div>}
+    </section>
+  )
+}
+
 function FlashcardAnswer({ card, kind }: { card: StudyCard; kind: CardKind }) {
   if (kind === 'vocabulary') {
-    const kanjiMeanings = (card.kanjis || '').split(';').filter(Boolean).map((entry) => {
-      const [kanji, ...meaning] = entry.split('/')
-      return { kanji, meaning: meaning.join('/') }
-    })
+    const kanjiMeanings = getKanjiMeanings(card)
     return (
       <div className="card-answer">
         {card.reading && <p className="answer-reading">{card.reading}</p>}
@@ -555,7 +630,7 @@ function CardCollection(props: { cards: StudyCard[]; kind: CardKind; expanded?: 
       title={statusLabel(card.state)}
       onClick={() => props.onSelect(card)}
     >
-      <strong>{cardFront(card, props.kind)}</strong><span>{cardBack(card, props.kind)[0] || ''}</span>
+      <strong>{cardFront(card, props.kind)}</strong>{!props.expanded && <span>{cardBack(card, props.kind)[0] || ''}</span>}
     </button>)}
     {!visibleCards.length && <EmptyState text={props.cards.length ? 'Aucun mot ne correspond à cette recherche.' : 'Votre collection est vide. Ajoutez un mot pour commencer.'} />}
   </div>
