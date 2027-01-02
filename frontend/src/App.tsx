@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ApiError,
   apiRequest,
@@ -42,6 +42,7 @@ function App() {
   const [freeKind, setFreeKind] = useState<CardKind>('vocabulary')
   const [freeCardId, setFreeCardId] = useState<number | null>(null)
   const [selectedWord, setSelectedWord] = useState<StudyCard | null>(null)
+  const [selectedKanji, setSelectedKanji] = useState<StudyCard | null>(null)
   const [otherMenuOpen, setOtherMenuOpen] = useState(false)
   const [mode, setMode] = useState<'due' | 'all'>('due')
   const [cards, setCards] = useState<Record<CardKind, StudyCard[]>>({
@@ -83,6 +84,7 @@ function App() {
     setRevealed(false)
     setAnsweredInSession(new Set())
     setSelectedWord(null)
+    setSelectedKanji(null)
     if (next !== 'free') setFreeCardId(null)
   }, [section])
 
@@ -362,12 +364,14 @@ function App() {
               <QuickAddForm kind="vocabulary" busy={busy} onSubmit={addCard} />
               <QuickAddForm kind="kanji" busy={busy} onSubmit={addCard} />
             </div>
-            {selectedWord && <SelectedWordDetails card={selectedWord} />}
+            {selectedKanji
+              ? <SelectedKanjiDetails card={selectedKanji} onBack={() => setSelectedKanji(null)} />
+              : selectedWord && <SelectedWordDetails card={selectedWord} kanjiCards={cards.kanji} onSelectKanji={setSelectedKanji} />}
             <CardCollection
               cards={cards.vocabulary}
               kind="vocabulary"
               expanded
-              onSelect={setSelectedWord}
+              onSelect={(card) => { setSelectedKanji(null); setSelectedWord(card) }}
             />
           </section>
         )}
@@ -416,11 +420,7 @@ function App() {
               <span className="muted">{lyrics.length} chansons</span></div>
             {user.isAdmin && <LyricsForm key={editingLyrics?.id || 'new'} lyrics={editingLyrics} onCancel={() => setEditingLyrics(null)} onSubmit={saveLyrics} />}
             <div className="lyrics-list">
-              {lyrics.filter((song) => `${song.title} ${song.tags}`.toLocaleLowerCase().includes(lyricsQuery.toLocaleLowerCase())).map((song) => <article className="lyrics-item" key={song.id}>
-                <div><h3>{song.title}</h3><p>{song.tags}</p></div>
-                <details><summary>Afficher</summary><p className="japanese-text">{song.original_print || song.original}</p><p>{song.romaji_print || song.romaji}</p></details>
-                {user.isAdmin && <button className="subtle" onClick={() => setEditingLyrics(song)}>Modifier</button>}
-              </article>)}
+              {lyrics.filter((song) => `${song.title} ${song.tags}`.toLocaleLowerCase().includes(lyricsQuery.toLocaleLowerCase())).map((song) => <LyricsItem key={song.id} song={song} canEdit={user.isAdmin} onEdit={() => setEditingLyrics(song)} />)}
               {!lyrics.length && <EmptyState text="Aucune parole disponible." />}
             </div>
           </section>
@@ -460,23 +460,57 @@ function getKanjiMeanings(card: StudyCard) {
   })
 }
 
-function SelectedWordDetails({ card }: { card: StudyCard }) {
+function isKanjiCharacter(character: string): boolean {
+  return /[\u3400-\u4DBF\u4E00-\u9FAF]/.test(character)
+}
+
+function KanjiText(props: {
+  text: string
+  kanjiCards: StudyCard[]
+  onSelectKanji: (card: StudyCard) => void
+}) {
+  return <>{Array.from(props.text).map((character, index) => {
+    const kanjiCard = isKanjiCharacter(character)
+      ? props.kanjiCards.find((card) => card.kanji === character)
+      : undefined
+    return kanjiCard
+      ? <button className="selected-word-kanji-link" type="button" aria-label={`Afficher les détails de ${character}`} key={`${character}-${index}`} onClick={() => props.onSelectKanji(kanjiCard)}>{character}</button>
+      : <span className={isKanjiCharacter(character) ? 'selected-word-kanji' : 'answer-reading'} key={`${character}-${index}`}>{character}</span>
+  })}</>
+}
+
+function SelectedWordDetails(props: {
+  card: StudyCard
+  kanjiCards: StudyCard[]
+  onSelectKanji: (card: StudyCard) => void
+}) {
+  const { card } = props
   const kanjiMeanings = getKanjiMeanings(card)
   return (
     <section className="selected-word-details panel" aria-label={`Informations sur ${card.word || 'le mot'}`} aria-live="polite">
       <h2 className="selected-word-title">
-        {Array.from(card.word || '').map((character, index) => (
-          <span className={/[\u3400-\u4DBF\u4E00-\u9FFF]/.test(character) ? 'selected-word-kanji' : 'answer-reading'} key={`${character}-${index}`}>{character}</span>
-        ))}
+        <KanjiText text={card.word || ''} kanjiCards={props.kanjiCards} onSelectKanji={props.onSelectKanji} />
       </h2>
       {card.reading && <p className="selected-word-reading answer-reading">{card.reading}</p>}
       {card.meaning && <p className="selected-word-meaning answer-meaning">{card.meaning}</p>}
       {card.jlpt && <p className="selected-word-level answer-meaning">{card.jlpt}</p>}
       {kanjiMeanings.length > 0 && <div className="selected-word-related">
         {kanjiMeanings.map((item, index) => <span key={`${item.kanji}-${index}`}>
-          <strong>{item.kanji}</strong>{item.meaning && <> · <span className="answer-meaning">{item.meaning}</span></>}
+          <strong><KanjiText text={item.kanji} kanjiCards={props.kanjiCards} onSelectKanji={props.onSelectKanji} /></strong>{item.meaning && <> · <span className="answer-meaning">{item.meaning}</span></>}
         </span>)}
       </div>}
+    </section>
+  )
+}
+
+function SelectedKanjiDetails({ card, onBack }: { card: StudyCard; onBack: () => void }) {
+  return (
+    <section className="selected-word-details selected-kanji-details panel" aria-label={`Détails du kanji ${card.kanji || ''}`} aria-live="polite">
+      <button className="selected-kanji-back subtle" type="button" onClick={onBack}>← Retour au mot</button>
+      <h2 className="selected-kanji-title">{card.kanji}</h2>
+      {card.meaning && <p className="selected-kanji-meaning answer-meaning">{card.meaning}</p>}
+      {card.kunyomi && <p className="selected-kanji-kunyomi answer-reading">{card.kunyomi}</p>}
+      {card.onyomi && <p className="selected-kanji-onyomi answer-onyomi">{card.onyomi}</p>}
     </section>
   )
 }
@@ -665,6 +699,114 @@ function LyricsForm(props: { lyrics: Lyrics | null; onCancel: () => void; onSubm
         <div className="form-actions"><button className="primary" type="submit">Enregistrer</button>{props.lyrics && <button className="subtle" type="button" onClick={props.onCancel}>Annuler</button>}</div>
       </form>
     </details>
+  )
+}
+
+type LyricsHighlightState = {
+  hoveredIndex: string | null
+  selectedIndex: string | null
+  onHoverIndex: (index: string | null) => void
+  onSelectIndex: (index: string | null) => void
+}
+
+function renderLegacyLyricsNode(node: Node, key: string, highlight: LyricsHighlightState): ReactNode {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent
+  if (!(node instanceof Element)) return null
+
+  const tag = node.tagName.toLocaleLowerCase()
+  const children = Array.from(node.childNodes).map((child, index) =>
+    renderLegacyLyricsNode(child, `${key}-${index}`, highlight),
+  )
+
+  if (tag === 'span' && node.classList.contains('lyr_words')) {
+    const index = Array.from(node.classList).find((name) => /^\d+$/.test(name)) || null
+    const type = ['kanji', 'hiragana', 'katakana', 'nope'].find((name) => node.classList.contains(name)) || 'nope'
+    if (index) {
+      const selected = highlight.selectedIndex === index
+      const active = selected || highlight.hoveredIndex === index
+      return <button
+        className={`lyric-token ${type}${active ? ' active' : ''}${selected ? ' selected' : ''}`}
+        type="button"
+        title={node.getAttribute('title') || undefined}
+        aria-pressed={selected}
+        key={key}
+        onMouseEnter={() => highlight.onHoverIndex(index)}
+        onMouseLeave={() => highlight.onHoverIndex(null)}
+        onFocus={() => highlight.onHoverIndex(index)}
+        onBlur={() => highlight.onHoverIndex(null)}
+        onClick={() => highlight.onSelectIndex(selected ? null : index)}
+      >
+        {children}
+      </button>
+    }
+  }
+
+  switch (tag) {
+    case 'table': return <table className="lyrics-markup-table" key={key}>{children}</table>
+    case 'tbody': return <tbody key={key}>{children}</tbody>
+    case 'tr': return <tr key={key}>{children}</tr>
+    case 'td': return <td key={key}>{children}</td>
+    case 'span': return <span key={key}>{children}</span>
+    case 'ruby': return <ruby key={key}>{children}</ruby>
+    case 'rt': return <rt key={key}>{children}</rt>
+    case 'br': return <br key={key} />
+    default: return <span key={key}>{children}</span>
+  }
+}
+
+function LyricsMarkup(props: { value: string; highlight: LyricsHighlightState }) {
+  const nodes = useMemo(() => {
+    const parsedDocument = new DOMParser().parseFromString(props.value, 'text/html')
+    return Array.from(parsedDocument.body.childNodes)
+  }, [props.value])
+  return <>{nodes.map((node, index) =>
+    renderLegacyLyricsNode(node, `lyrics-${index}`, props.highlight),
+  )}</>
+}
+
+function LyricsItem(props: { song: Lyrics; canEdit: boolean; onEdit: () => void }) {
+  const [displayMode, setDisplayMode] = useState<'formatted' | 'plain'>('formatted')
+  const [hoveredIndex, setHoveredIndex] = useState<string | null>(null)
+  const [selectedIndex, setSelectedIndex] = useState<string | null>(null)
+  const hasFormattedText = Boolean(props.song.original_print || props.song.romaji_print)
+  const highlight: LyricsHighlightState = {
+    hoveredIndex,
+    selectedIndex,
+    onHoverIndex: setHoveredIndex,
+    onSelectIndex: setSelectedIndex,
+  }
+
+  function toggleDisplayMode() {
+    setDisplayMode((current) => current === 'formatted' ? 'plain' : 'formatted')
+    setHoveredIndex(null)
+    setSelectedIndex(null)
+  }
+
+  return (
+    <article className="lyrics-item">
+      <div><h3>{props.song.title}</h3><p>{props.song.tags}</p></div>
+      <details>
+        <summary>Afficher</summary>
+        {hasFormattedText && <button className="secondary lyrics-display-toggle" type="button" onClick={toggleDisplayMode}>
+          {displayMode === 'formatted' ? 'Afficher le texte brut' : 'Afficher la version préparée'}
+        </button>}
+        <div className="lyrics-reading-grid">
+          <div className="lyrics-reading-block">
+            <h4>日本語</h4>
+            {displayMode === 'formatted' && props.song.original_print
+              ? <div className="japanese-text"><LyricsMarkup value={props.song.original_print} highlight={highlight} /></div>
+              : <p className="japanese-text lyrics-plain">{props.song.original}</p>}
+          </div>
+          <div className="lyrics-reading-block">
+            <h4>Romaji</h4>
+            {displayMode === 'formatted' && props.song.romaji_print
+              ? <div className="lyrics-plain"><LyricsMarkup value={props.song.romaji_print} highlight={highlight} /></div>
+              : <p className="lyrics-plain">{props.song.romaji}</p>}
+          </div>
+        </div>
+      </details>
+      {props.canEdit && <button className="subtle" onClick={props.onEdit}>Modifier</button>}
+    </article>
   )
 }
 

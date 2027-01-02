@@ -100,11 +100,20 @@ input:focus,textarea:focus,select:focus { border-color: #bd6d64; }
 .selected-word-details { margin: 0 0 25px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "word reading meaning" "level . ."; align-items: center; gap: 10px 22px; }
 .selected-word-title { grid-area: word; display: flex; flex-wrap: wrap; font: 500 clamp(24px, 4vw, 32px)/1.2 var(--serif); margin: 0; }
 .selected-word-kanji { color: #f6f4ef; }
+.selected-word-kanji-link { appearance: none; border: 0; border-radius: 3px; padding: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; line-height: inherit; }
+.selected-word-kanji-link:hover { background: rgb(255 255 255 / 20%); }
+.selected-word-kanji-link:focus-visible { outline: 2px solid var(--meaning); outline-offset: 2px; }
 .selected-word-reading { grid-area: reading; margin: 0; }
 .selected-word-meaning { grid-area: meaning; margin: 0; }
 .selected-word-level { grid-area: level; margin: 0; font-size: 11px; letter-spacing: .08em; }
 .selected-word-related { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 3px; color: #f6f4ef; font-size: 12px; }
 .selected-word-related > span { white-space: pre-wrap; }
+.selected-kanji-details { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "back back" "word meaning" "reading on"; }
+.selected-kanji-back { grid-area: back; justify-self: start; min-height: 30px; padding: 0 4px; }
+.selected-kanji-title { grid-area: word; margin: 0; font: 500 clamp(28px, 5vw, 40px)/1.2 var(--serif); }
+.selected-kanji-meaning { grid-area: meaning; margin: 0; }
+.selected-kanji-kunyomi { grid-area: reading; margin: 0; }
+.selected-kanji-onyomi { grid-area: on; margin: 0; }
 .empty-state { min-height: 190px; border: 1px dashed rgb(255 255 255 / 27%); border-radius: 10px; display: grid; place-content: center; text-align: center; color: var(--muted); }
 .empty-state span { color: #b96860; font: 48px var(--serif); text-align: center; }
 .empty-state p { max-width: 320px; font-size: 12px; }
@@ -154,6 +163,21 @@ input:focus,textarea:focus,select:focus { border-color: #bd6d64; }
 .lyrics-item details { color: #ded9d1; font-size: 10px; }
 .lyrics-item details p { margin-top: 8px; }
 .lyrics-item .japanese-text { font-size: 15px; line-height: 1.8; color: var(--example); }
+.lyrics-display-toggle { margin-top: 12px; }
+.lyrics-reading-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.lyrics-reading-block { min-width: 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 7px; padding: 12px; }
+.lyrics-reading-block h4 { color: var(--muted); font-size: 10px; letter-spacing: .1em; margin: 0 0 8px; }
+.lyrics-reading-block p { color: #ded9d1; font-size: 12px; line-height: 1.8; margin: 0; }
+.lyrics-reading-block .japanese-text { color: var(--example); font-size: 15px; }
+.lyrics-reading-block .lyrics-plain { white-space: pre-wrap; }
+.lyrics-markup-table { border-collapse: collapse; min-width: 100%; white-space: pre-wrap; color: inherit; font-size: 12px; }
+.lyrics-markup-table td { padding: 3px 6px; vertical-align: top; }
+.lyric-token { display: inline; border: 0; border-radius: 3px; padding: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; line-height: inherit; white-space: pre-wrap; }
+.lyric-token.kanji { color: #f6f4ef; }
+.lyric-token.hiragana { color: var(--reading); }
+.lyric-token.katakana { color: var(--advanced); }
+.lyric-token.active { background: rgb(255 255 255 / 20%); }
+.lyric-token:focus-visible { outline: 2px solid var(--meaning); outline-offset: 2px; }
 .lyrics-form { grid-template-columns: 1fr 1fr; }
 .lyrics-form label:nth-of-type(n+3) { grid-column: 1 / -1; }
 .form-actions { display: flex; gap: 8px; }
@@ -186,6 +210,7 @@ input:focus,textarea:focus,select:focus { border-color: #bd6d64; }
   .mode-select select { max-width: 150px; font-size: 10px; }
   .home-intro { align-items: start; }
   .selected-word-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-areas: "word reading" "level meaning"; gap: 9px 12px; }
+  .selected-kanji-details { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "back back" "word meaning" "reading on"; }
   .quick-add { padding: 0; }
   .quick-add-row { gap: 8px; }
   .vocab-cloud { justify-content: flex-start; gap: 8px 6px; }
@@ -195,6 +220,7 @@ input:focus,textarea:focus,select:focus { border-color: #bd6d64; }
   .flashcard { min-height: 340px; padding: 17px; }
   .section-heading { align-items: start; flex-direction: column; }
   .form-grid,.lyrics-form,.settings-grid { grid-template-columns: 1fr; }
+  .lyrics-reading-grid { grid-template-columns: 1fr; }
   .full-width,.lyrics-form label:nth-of-type(n+3) { grid-column: auto; }
   .lyrics-item { grid-template-columns: 1fr auto; }
   .lyrics-item details { grid-column: 1 / -1; grid-row: 2; }
