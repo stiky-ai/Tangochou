@@ -4,11 +4,11 @@ API JSON PHP à héberger sur AlwaysData, séparément du frontend GitHub Pages.
 
 ## Installation
 
-1. Déployer le contenu de `api/` sous le chemin HTTPS `/api` du site AlwaysData avec une version de PHP qui fournit `mysqli` et `mbstring`.
+1. Déployer le contenu de `api/` sous le chemin HTTPS `/api` du site AlwaysData `tangochou.alwaysdata.net` avec une version de PHP qui fournit `mysqli` et `mbstring`.
 2. Copier `config.example.php` en `config.local.php` sur le serveur et y renseigner les paramètres MySQL, une clé aléatoire dédiée au rate-limit, les origines autorisées, le chemin public de l’API et les comptes autorisés à éditer les paroles. Ne jamais committer `config.local.php`.
 3. Exécuter `migrations/001_api_tokens.sql` une fois sur la base Tangochou.
-4. Vérifier `GET https://<domaine-alwaysdata>/api/health`.
-5. Définir `VITE_API_BASE_URL` (ex. `https://<domaine-alwaysdata>/api`) pour le build frontend et s’assurer que cette origine frontend est dans `allowed_origins`.
+4. Vérifier `GET https://tangochou.alwaysdata.net/api/health`.
+5. Définir `VITE_API_BASE_URL=https://tangochou.alwaysdata.net/api` pour le build frontend et s’assurer que cette origine frontend est dans `allowed_origins`.
 
 L’API utilise la table `Users` existante et les tables de contenu/progression existantes. Les anciens mots de passe MD5 sont re-hachés avec `password_hash()` après une connexion réussie ; les nouveaux comptes utilisent directement le hachage PHP moderne. Les échecs d’authentification sont limités à dix par adresse réseau sur une fenêtre de quinze minutes, avec l’adresse stockée sous forme de HMAC. Prévoyez une sauvegarde MySQL avant le premier déploiement.
 
