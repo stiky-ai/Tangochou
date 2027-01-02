@@ -18,15 +18,16 @@ const kinds: { id: CardKind; label: string }[] = [
   { id: 'kanji', label: 'Kanji' },
   { id: 'hiragana', label: 'Hiragana' },
 ]
+const statusNames = ['nouveau', 'fragile', 'en cours', 'en progrès', 'presque acquis', 'acquis']
 
-type Section = CardKind | 'free' | 'lyrics' | 'settings'
+type Section = CardKind | 'home' | 'free' | 'lyrics' | 'settings'
 type AuthResponse = { token: string; user: User }
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem('tangochou-session'))
   const [user, setUser] = useState<User | null>(null)
   const [authPending, setAuthPending] = useState(true)
-  const [section, setSection] = useState<Section>('vocabulary')
+  const [section, setSection] = useState<Section>('home')
   const [freeKind, setFreeKind] = useState<CardKind>('vocabulary')
   const [freeCardId, setFreeCardId] = useState<number | null>(null)
   const [mode, setMode] = useState<'due' | 'all'>('due')
@@ -211,7 +212,7 @@ function App() {
   if (!token || !user) {
     return (
       <main className="auth-shell">
-        <div className="brand-mark">た</div>
+        <img className="auth-logo" src={`${import.meta.env.BASE_URL}tangochou-logo.png`} alt="Tangochou" />
         <p className="eyebrow">日本語 · MÉMORISATION</p>
         <h1>Tangochou</h1>
         <p className="auth-intro">Connexion automatique au compte Stiky…</p>
@@ -226,6 +227,8 @@ function App() {
 
   const title = section === 'free'
     ? 'Carte libre'
+    : section === 'home'
+      ? 'Accueil'
     : section === 'lyrics'
       ? 'Paroles'
       : section === 'settings'
@@ -235,12 +238,19 @@ function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('vocabulary') }}>
-          <span className="brand-mark small-mark">た</span>
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('home') }}>
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}tangochou-logo.png`} alt="" />
           <span>Tangochou<small>日本語のノート</small></span>
         </a>
-        <p className="nav-label">APPRENDRE</p>
+        <p className="nav-label">COLLECTION</p>
         <nav aria-label="Navigation principale">
+          <button className={section === 'home' ? 'nav-item selected' : 'nav-item'} onClick={() => navigate('home')}>
+            <span className="nav-icon">語</span>Accueil
+            <span className="nav-count">{cards.vocabulary.length}</span>
+          </button>
+        </nav>
+        <p className="nav-label nav-subheading">RÉVISER</p>
+        <nav aria-label="Révision">
           {kinds.map((kind) => (
             <button key={kind.id} className={section === kind.id ? 'nav-item selected' : 'nav-item'} onClick={() => navigate(kind.id)}>
               <span className="nav-icon">{kind.id === 'vocabulary' ? '語' : kind.id === 'kanji' ? '字' : 'あ'}</span>
@@ -268,7 +278,8 @@ function App() {
         <header className="topbar">
           <div><p className="eyebrow">TANGOCHOU / {title.toUpperCase()}</p><h1>{title}</h1></div>
           <div className="top-actions">
-            {section !== 'free' && section !== 'settings' && section !== 'lyrics' &&
+            {section === 'home' && <button className="primary" type="button" onClick={() => { setMode('due'); navigate('vocabulary') }}>Commencer la révision <span aria-hidden="true">→</span></button>}
+            {section !== 'home' && section !== 'free' && section !== 'settings' && section !== 'lyrics' &&
               <label className="mode-select">Entraînement
                 <select value={mode} onChange={(event) => {
                   setMode(event.target.value as 'due' | 'all')
@@ -284,6 +295,30 @@ function App() {
 
         {message && <p className="notice" role="status">{message}</p>}
         {busy && <p className="loading" role="status">Synchronisation avec Tangochou…</p>}
+
+        {section === 'home' && (
+          <section className="home-layout">
+            <div className="home-intro">
+              <div><p className="eyebrow">VOTRE COLLECTION</p><h2>Un mot après l’autre.</h2><p>Ajoutez une carte ou choisissez un mot pour le révéler.</p></div>
+              <div className="collection-total"><strong>{cards.vocabulary.length}</strong><span>mots</span></div>
+            </div>
+            <div className="quick-add-grid">
+              <QuickAddForm kind="vocabulary" busy={busy} onSubmit={addCard} />
+              <QuickAddForm kind="kanji" busy={busy} onSubmit={addCard} />
+            </div>
+            <CardCollection
+              cards={cards.vocabulary}
+              kind="vocabulary"
+              expanded
+              onSelect={(selected) => {
+                setFreeKind('vocabulary')
+                setFreeCardId(selected.id)
+                navigate('free')
+                setRevealed(true)
+              }}
+            />
+          </section>
+        )}
 
         {section === 'free' && (
           <section className="study-layout">
@@ -361,6 +396,74 @@ function isDue(card: StudyCard): boolean {
   return due <= new Date(new Date().toDateString())
 }
 
+function statusLabel(state: number): string {
+  const level = Math.min(Math.max(state, 0), statusNames.length - 1)
+  return `Niveau ${level} · ${statusNames[level]}`
+}
+
+function FlashcardAnswer({ card, kind }: { card: StudyCard; kind: CardKind }) {
+  if (kind === 'vocabulary') {
+    const kanjiMeanings = (card.kanjis || '').split(';').filter(Boolean).map((entry) => {
+      const [kanji, ...meaning] = entry.split('/')
+      return { kanji, meaning: meaning.join('/') }
+    })
+    return (
+      <div className="card-answer">
+        {card.reading && <p className="answer-reading">{card.reading}</p>}
+        {card.meaning && <p className="answer-meaning">{card.meaning}</p>}
+        {kanjiMeanings.map((item) => <p className="answer-kanji" key={item.kanji}>{item.kanji}{item.meaning && <> · <span className="answer-meaning">{item.meaning}</span></>}</p>)}
+        {card.jlpt && <p className="answer-level">{card.jlpt.toUpperCase()}</p>}
+        {card.phrase_simple_jp && <div className="answer-example"><p>{card.phrase_simple_jp}</p>
+          {card.phrase_simple_furigana && <p className="answer-reading">{card.phrase_simple_furigana}</p>}
+          {card.phrase_simple_fr && <p className="answer-meaning">{card.phrase_simple_fr}</p>}
+        </div>}
+        {card.phrase_complexe_jp && <div className="answer-example advanced"><p>{card.phrase_complexe_jp}</p>
+          {card.phrase_complexe_furigana && <p className="answer-reading">{card.phrase_complexe_furigana}</p>}
+          {card.phrase_complexe_fr && <p className="answer-meaning">{card.phrase_complexe_fr}</p>}
+        </div>}
+      </div>
+    )
+  }
+
+  if (kind === 'kanji') {
+    return <div className="card-answer">
+      {card.meaning && <p className="answer-meaning">{card.meaning}</p>}
+      {card.kunyomi && <p className="answer-reading">{card.kunyomi}</p>}
+      {card.onyomi && <p className="answer-onyomi">{card.onyomi}</p>}
+    </div>
+  }
+
+  return <div className="card-answer">
+    {card.romaji && <p className="answer-onyomi">{card.romaji}</p>}
+  </div>
+}
+
+function QuickAddForm(props: {
+  kind: 'vocabulary' | 'kanji'
+  busy: boolean
+  onSubmit: (event: FormEvent<HTMLFormElement>, kind: 'vocabulary' | 'kanji') => void
+}) {
+  const vocabulary = props.kind === 'vocabulary'
+  return (
+    <form className="quick-add panel" onSubmit={(event) => props.onSubmit(event, props.kind)}>
+      <div className="quick-add-title"><span className="nav-icon">{vocabulary ? '語' : '字'}</span><h3>{vocabulary ? 'Ajouter un mot' : 'Ajouter un kanji'}</h3></div>
+      {vocabulary
+        ? <>
+          <label>Mot<input name="word" autoComplete="off" required placeholder="例：感じる" /></label>
+          <div className="quick-add-row"><label>Lecture<input name="reading" autoComplete="off" required placeholder="かんじる" /></label><label>Sens<input name="meaning" autoComplete="off" required placeholder="ressentir" /></label></div>
+          <label>Détails des kanji <span className="optional-label">facultatif</span><input name="kanjis" autoComplete="off" placeholder="感/sensation;" /></label>
+          <input type="hidden" name="jlpt" value="none" />
+        </>
+        : <>
+          <label>Kanji<input name="kanji" autoComplete="off" required placeholder="例：感" /></label>
+          <label>Sens<input name="meaning" autoComplete="off" required placeholder="sentiment, sens" /></label>
+          <div className="quick-add-row"><label>Kunyomi<input name="kunyomi" autoComplete="off" placeholder="かん" /></label><label>Onyomi<input name="onyomi" autoComplete="off" placeholder="カン" /></label></div>
+        </>}
+      <button className="secondary" type="submit" disabled={props.busy}>Ajouter <span aria-hidden="true">＋</span></button>
+    </form>
+  )
+}
+
 function Flashcard(props: {
   card: StudyCard
   kind: CardKind
@@ -377,7 +480,7 @@ function Flashcard(props: {
       <div className="card-face">
         <p className="card-word">{cardFront(card, kind)}</p>
         {revealed
-          ? <div className="card-answer">{cardBack(card, kind).map((line) => <p key={line}>{line}</p>)}</div>
+          ? <FlashcardAnswer card={card} kind={kind} />
           : <p className="reveal-hint">Prenez un instant pour retrouver la réponse.</p>}
       </div>
       {!revealed
@@ -421,23 +524,41 @@ function AddCardForm(props: {
   )
 }
 
-function CardCollection(props: { cards: StudyCard[]; kind: CardKind; onSelect: (card: StudyCard) => void }) {
+function CardCollection(props: { cards: StudyCard[]; kind: CardKind; expanded?: boolean; onSelect: (card: StudyCard) => void }) {
   const [query, setQuery] = useState('')
   const visibleCards = props.cards.filter((card) => [
     cardFront(card, props.kind),
     ...cardBack(card, props.kind),
   ].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+  const search = <label className="search-field collection-search">Rechercher une carte<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mot, lecture ou sens" /></label>
+  const legend = props.expanded && <div className="state-legend" aria-label="Légende des niveaux de mémorisation">{statusNames.map((name, level) =>
+    <span key={name}><i className={`state-dot state-${level}`} aria-hidden="true" />{level} · {name}</span>)}</div>
+  const grid = <div className={props.kind === 'vocabulary' ? 'collection-grid vocab-cloud' : 'collection-grid'}>
+    {visibleCards.map((card) => <button
+      key={card.id}
+      className={props.kind === 'vocabulary' ? `vocab-pill state-${Math.min(Math.max(card.state, 0), 5)}` : 'collection-card'}
+      aria-label={`${cardFront(card, props.kind)}, ${statusLabel(card.state)}`}
+      title={statusLabel(card.state)}
+      onClick={() => props.onSelect(card)}
+    >
+      <strong>{cardFront(card, props.kind)}</strong><span>{cardBack(card, props.kind)[0] || ''}</span>
+    </button>)}
+    {!visibleCards.length && <EmptyState text={props.cards.length ? 'Aucun mot ne correspond à cette recherche.' : 'Votre collection est vide. Ajoutez un mot pour commencer.'} />}
+  </div>
 
   return (
-    <details className="collection">
-      <summary>Parcourir la collection <span>{props.cards.length}</span></summary>
-      <label className="search-field collection-search">Rechercher une carte<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mot, lecture ou sens" /></label>
-      <div className="collection-grid">
-        {visibleCards.map((card) => <button key={card.id} onClick={() => props.onSelect(card)}>
-          <strong>{cardFront(card, props.kind)}</strong><span>{cardBack(card, props.kind)[0] || ''}</span>
-        </button>)}
-      </div>
-    </details>
+    props.expanded
+      ? <section className="collection home-collection" aria-labelledby="vocabulary-heading">
+        <h2 className="collection-title" id="vocabulary-heading">Vocabulaire <span>{props.cards.length}</span></h2>
+        {search}
+        {legend}
+        {grid}
+      </section>
+      : <details className="collection">
+        <summary>Parcourir la collection <span>{props.cards.length}</span></summary>
+        {search}
+        {grid}
+      </details>
   )
 }
 
