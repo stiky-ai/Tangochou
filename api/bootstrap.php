@@ -89,7 +89,7 @@ function api_login_ip_hash(): string
     return hash_hmac('sha256', $address, $key);
 }
 
-function api_check_login_limit(string $ipHash): void
+function api_check_login_limit(string $ipHash, int $limit = 10): void
 {
     $stmt = api_database()->prepare(
         'SELECT attempts, window_started_at FROM TangochouLoginAttempts WHERE ip_hash = ? LIMIT 1'
@@ -97,7 +97,7 @@ function api_check_login_limit(string $ipHash): void
     $stmt->bind_param('s', $ipHash);
     $stmt->execute();
     $attempts = $stmt->get_result()->fetch_assoc();
-    if (!$attempts || (int) $attempts['attempts'] < 10) {
+    if (!$attempts || (int) $attempts['attempts'] < $limit) {
         return;
     }
 
@@ -107,10 +107,10 @@ function api_check_login_limit(string $ipHash): void
         return;
     }
 
-    api_error(429, 'too_many_attempts', 'Trop de tentatives de connexion. Réessayez dans 15 minutes.');
+    api_error(429, 'too_many_attempts', 'Trop de requêtes d’authentification. Réessayez dans 15 minutes.');
 }
 
-function api_record_login_failure(string $ipHash): void
+function api_record_auth_attempt(string $ipHash): void
 {
     $db = api_database();
     $stmt = $db->prepare(
@@ -124,7 +124,7 @@ function api_record_login_failure(string $ipHash): void
     $stmt->execute();
 }
 
-function api_clear_login_failures(string $ipHash): void
+function api_clear_auth_attempts(string $ipHash): void
 {
     $stmt = api_database()->prepare('DELETE FROM TangochouLoginAttempts WHERE ip_hash = ?');
     $stmt->bind_param('s', $ipHash);

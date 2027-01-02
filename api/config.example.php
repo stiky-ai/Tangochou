@@ -18,5 +18,7 @@ return [
         'http://localhost:18762',
         'null',
     ],
+    'enable_public_stiky_access' => false,
+    'public_username' => 'Stiky',
     'admin_usernames' => ['Stiky'],
 ];

@@ -42,6 +42,40 @@ if ($path === '/health' && $method === 'GET') {
     api_response(200, ['ok' => true]);
 }
 
+if ($path === '/auth/public-session' && $method === 'POST') {
+    if (($config['enable_public_stiky_access'] ?? false) !== true) {
+        api_error(404, 'route_not_found', 'Cette route n’existe pas.');
+    }
+
+    $publicUsername = (string) ($config['public_username'] ?? '');
+    if ($publicUsername === '') {
+        throw new RuntimeException('Public session username is not configured.');
+    }
+
+    $ipHash = api_login_ip_hash();
+    api_check_login_limit($ipHash, 60);
+    $stmt = api_database()->prepare('SELECT id, username FROM Users WHERE username = ? LIMIT 1');
+    $stmt->bind_param('s', $publicUsername);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    if (!$user) {
+        api_error(503, 'public_account_missing', 'Le compte public configuré est introuvable.');
+    }
+
+    api_record_auth_attempt($ipHash);
+    $userId = (int) $user['id'];
+    $token = api_issue_token($userId, 'session', gmdate('Y-m-d H:i:s', time() + 12 * 60 * 60));
+    $admins = $config['admin_usernames'] ?? [];
+    api_response(200, [
+        'token' => $token,
+        'user' => [
+            'id' => $userId,
+            'username' => $user['username'],
+            'isAdmin' => in_array($user['username'], $admins, true),
+        ],
+    ]);
+}
+
 if ($path === '/auth/register' && $method === 'POST') {
     $body = api_body();
     $username = api_string($body, 'username', 80);
@@ -103,11 +137,11 @@ if ($path === '/auth/login' && $method === 'POST') {
         }
     }
     if (!$user || !$validPassword) {
-        api_record_login_failure($ipHash);
+        api_record_auth_attempt($ipHash);
         api_error(401, 'invalid_credentials', 'Nom d’utilisateur ou mot de passe incorrect.');
     }
 
-    api_clear_login_failures($ipHash);
+    api_clear_auth_attempts($ipHash);
     $userId = (int) $user['id'];
     $token = api_issue_token($userId, 'session', gmdate('Y-m-d H:i:s', time() + 12 * 60 * 60));
     $admins = $config['admin_usernames'] ?? [];

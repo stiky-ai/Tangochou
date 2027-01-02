@@ -15,6 +15,7 @@ L’API utilise la table `Users` existante et les tables de contenu/progression 
 ## Routes
 
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
+- `POST /auth/public-session` when `enable_public_stiky_access` is enabled in the server-only config
 - `GET /cards/{vocabulary|kanji|hiragana}?mode=all|due`
 - `POST /cards/{vocabulary|kanji}` et `PATCH /cards/{kind}/{id}/progress`
 - `GET /lyrics`; création et modification réservées aux comptes indiqués dans `admin_usernames`
@@ -26,3 +27,7 @@ Les jetons de session expirent après 12 heures et sont révoqués à la déconn
 ## Origines navigateur
 
 `allowed_origins` doit nommer explicitement l’origine GitHub Pages, le serveur de développement et les origines locales utilisées par WebPaper. L’origine `null` est nécessaire si Wallpaper Engine charge le HTML depuis `file://` ; ne la retirez pas sans avoir vérifié le mode d’hébergement local. L’authentification reste obligatoire pour la route WebPaper même lorsque CORS autorise cette origine.
+
+## Accès public au compte Stiky
+
+Par défaut, `enable_public_stiky_access` est désactivé. Si vous l’activez et définissez `public_username` sur `Stiky`, toute personne peut demander une session sans mot de passe via `POST /auth/public-session`. La session dure 12 heures et le navigateur la conserve localement. Cette session donne les mêmes droits que le compte Stiky, y compris la consultation et la modification des cartes, de la progression, des paroles et des jetons WebPaper. GitHub Pages étant public, CORS ne restreint pas les visiteurs ; n’activez cette option que si cet accès complet est volontaire. Les demandes de session automatique sont limitées par adresse réseau.

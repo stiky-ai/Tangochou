@@ -23,8 +23,9 @@ type Section = CardKind | 'free' | 'lyrics' | 'settings'
 type AuthResponse = { token: string; user: User }
 
 function App() {
-  const [token, setToken] = useState(() => sessionStorage.getItem('tangochou-session'))
+  const [token, setToken] = useState(() => localStorage.getItem('tangochou-session'))
   const [user, setUser] = useState<User | null>(null)
+  const [authPending, setAuthPending] = useState(true)
   const [section, setSection] = useState<Section>('vocabulary')
   const [freeKind, setFreeKind] = useState<CardKind>('vocabulary')
   const [freeCardId, setFreeCardId] = useState<number | null>(null)
@@ -40,7 +41,6 @@ function App() {
   const [revealed, setRevealed] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [newToken, setNewToken] = useState('')
   const [editingLyrics, setEditingLyrics] = useState<Lyrics | null>(null)
   const [lyricsQuery, setLyricsQuery] = useState('')
@@ -69,14 +69,43 @@ function App() {
   }
 
   useEffect(() => {
-    if (!token) return
+    let cancelled = false
+
+    if (!token) {
+      apiRequest<AuthResponse>('/auth/public-session', null, { method: 'POST' })
+        .then((response) => {
+          if (cancelled) return
+          localStorage.setItem('tangochou-session', response.token)
+          setToken(response.token)
+          setUser(response.user)
+          setMessage('')
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) setMessage(toMessage(error))
+        })
+        .finally(() => {
+          if (!cancelled) setAuthPending(false)
+        })
+      return () => { cancelled = true }
+    }
+
     apiRequest<{ user: User }>('/auth/me', token)
       .then(({ user: currentUser }) => setUser(currentUser))
       .catch((error: unknown) => {
-        sessionStorage.removeItem('tangochou-session')
-        setToken(null)
+        if (cancelled) return
+        if (error instanceof ApiError && error.status === 401) {
+          localStorage.removeItem('tangochou-session')
+          setAuthPending(true)
+          setToken(null)
+          setUser(null)
+          return
+        }
         setMessage(toMessage(error))
       })
+      .finally(() => {
+        if (!cancelled) setAuthPending(false)
+      })
+    return () => { cancelled = true }
   }, [token])
 
   useEffect(() => {
@@ -108,44 +137,6 @@ function App() {
     void load()
     return () => { cancelled = true }
   }, [token, user])
-
-  async function authenticate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setMessage('')
-    const form = new FormData(event.currentTarget)
-    try {
-      const endpoint = authMode === 'register' ? '/auth/register' : '/auth/login'
-      const response = await apiRequest<AuthResponse>(endpoint, null, {
-        method: 'POST',
-        body: {
-          username: form.get('username'),
-          password: form.get('password'),
-          ...(authMode === 'register' ? { email: form.get('email') } : {}),
-        },
-      })
-      sessionStorage.setItem('tangochou-session', response.token)
-      setToken(response.token)
-      setUser(response.user)
-    } catch (error) {
-      setMessage(toMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function signOut() {
-    if (token) {
-      try {
-        await apiRequest('/auth/logout', token, { method: 'POST' })
-      } catch (error) {
-        setMessage(toMessage(error))
-      }
-    }
-    sessionStorage.removeItem('tangochou-session')
-    setToken(null)
-    setUser(null)
-  }
 
   async function answer(correct: boolean) {
     if (!token || !activeCard) return
@@ -223,18 +214,12 @@ function App() {
         <div className="brand-mark">た</div>
         <p className="eyebrow">日本語 · MÉMORISATION</p>
         <h1>Tangochou</h1>
-        <p className="auth-intro">Votre espace de révision du vocabulaire japonais.</p>
-        <form className="panel auth-form" onSubmit={authenticate}>
-          <label>Nom d’utilisateur<input name="username" autoComplete="username" required /></label>
-          <label>Mot de passe<input name="password" type="password" autoComplete="current-password" required /></label>
-          {authMode === 'register' && <label>E-mail<input name="email" type="email" autoComplete="email" required /></label>}
+        <p className="auth-intro">Connexion automatique au compte Stiky…</p>
+        <div className="panel auth-form" aria-live="polite">
+          {authPending && <p className="loading" role="status">Connexion à Stiky…</p>}
           {message && <p className="notice error" role="alert">{message}</p>}
-          <button className="primary" type="submit" disabled={busy}>{authMode === 'register' ? 'Créer mon compte' : 'Se connecter'}</button>
-          <button className="subtle" type="button" disabled={busy} onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
-            {authMode === 'register' ? 'J’ai déjà un compte' : 'Créer un compte'}
-          </button>
-        </form>
-        <p className="muted small">Les nouveaux comptes nécessitent un mot de passe d’au moins 10 caractères.</p>
+          {!authPending && <button className="primary" type="button" onClick={() => window.location.reload()}>Réessayer</button>}
+        </div>
       </main>
     )
   }
@@ -275,8 +260,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span className="user-name">{user.username}<small>{user.isAdmin ? 'Administrateur' : 'Compte personnel'}</small></span>
-          <button className="icon-button" type="button" onClick={() => void signOut()} aria-label="Se déconnecter" title="Se déconnecter">↪</button>
+          <span className="user-name">{user.username}<small>Compte public · {user.isAdmin ? 'administrateur' : 'accès partagé'}</small></span>
         </div>
       </aside>
 

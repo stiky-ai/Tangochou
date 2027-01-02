@@ -38,7 +38,7 @@ export type Lyrics = {
   tags: string
 }
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL || 'https://stiky.alwaysdata.net/api').replace(/\/+$/, '')
+const apiBase = (import.meta.env.VITE_API_BASE_URL || 'https://tangochou.alwaysdata.net/api').replace(/\/+$/, '')
 
 export class ApiError extends Error {
   readonly status: number
