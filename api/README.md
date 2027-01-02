@@ -20,13 +20,14 @@ L’API utilise la table `Users` existante et les tables de contenu/progression 
 - `POST /cards/{vocabulary|kanji}` et `PATCH /cards/{kind}/{id}/progress`
 - `GET /lyrics`; création et modification réservées aux comptes indiqués dans `admin_usernames`
 - `POST|GET|DELETE /tokens/webpaper` pour créer, lister (métadonnées uniquement) ou révoquer le jeton de wallpaper
-- `GET /webpaper/card` avec `Authorization: Bearer <jeton-webpaper>` pour obtenir une carte aléatoire. Cette réponse ne contient ni e-mail, ni identifiant de compte, ni progression.
+- `GET /webpaper/card` avec `Authorization: Bearer <jeton-webpaper>` pour obtenir une carte aléatoire.
+- `GET /webpaper/cards` avec le même jeton pour obtenir les cartes de vocabulaire du compte, sans identifiant ni données de progression. La réponse contient uniquement `word`, `reading`, `meaning`, `kanjis` et `jlpt`; WebPaper peut ainsi parcourir un mélange sans répétition avant de renouveler son cycle.
 
-Les jetons de session expirent après 12 heures et sont révoqués à la déconnexion. Le jeton WebPaper est affiché une seule fois lors de sa création ; sa valeur n’est stockée en base que sous forme de hash. Il donne uniquement accès au vocabulaire de son propriétaire et peut être révoqué depuis Tangochou.
+Les jetons de session expirent après 12 heures et sont révoqués à la déconnexion. Le jeton WebPaper est affiché une seule fois lors de sa création ; sa valeur n’est stockée en base que sous forme de hash. Il donne uniquement accès au vocabulaire de son propriétaire et peut être révoqué depuis Tangochou. L’endpoint de liste renvoie `cards: []` si le compte n’a aucun mot.
 
 ## Origines navigateur
 
-`allowed_origins` doit nommer explicitement l’origine GitHub Pages, le serveur de développement et les origines locales utilisées par WebPaper. L’origine `null` est nécessaire si Wallpaper Engine charge le HTML depuis `file://` ; ne la retirez pas sans avoir vérifié le mode d’hébergement local. L’authentification reste obligatoire pour la route WebPaper même lorsque CORS autorise cette origine.
+`allowed_origins` doit nommer explicitement l’origine GitHub Pages, le serveur de développement et les origines locales utilisées par WebPaper. Pour WebPaper chargé depuis `file://`, autorisez `null`; pour un wallpaper servi en HTTP local, autorisez uniquement son origine de boucle locale configurée (par défaut `http://127.0.0.1:18762`). L’authentification reste obligatoire pour les routes WebPaper même lorsque CORS autorise une origine.
 
 ## Accès public au compte Stiky
 

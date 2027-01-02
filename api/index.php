@@ -212,6 +212,12 @@ if ($path === '/tokens/webpaper') {
     api_error(405, 'method_not_allowed', 'Méthode non autorisée.');
 }
 
+if (preg_match('#^/webpaper/cards$#', $path) && $method === 'GET') {
+    $user = api_authenticated_user(['webpaper']);
+    $cards = api_webpaper_vocabulary_cards((int) $user['user_id']);
+    api_response(200, ['cards' => $cards]);
+}
+
 if (preg_match('#^/webpaper/card$#', $path) && $method === 'GET') {
     $user = api_authenticated_user(['webpaper']);
     $card = api_random_vocabulary_card((int) $user['user_id']);

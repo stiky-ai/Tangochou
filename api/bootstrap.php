@@ -323,6 +323,21 @@ function api_random_vocabulary_card(int $userId): ?array
     return $card ?: null;
 }
 
+function api_webpaper_vocabulary_cards(int $userId): array
+{
+    $stmt = api_database()->prepare(
+        'SELECT c.word, c.reading, c.meaning, c.kanjis, c.jlpt
+         FROM Vocabulary AS c
+         INNER JOIN UserToVocabulary AS l ON l.word_id = c.id
+         WHERE l.user_id = ?
+         ORDER BY c.id'
+    );
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
 function api_is_due(array $card): bool
 {
     $state = (int) $card['state'];

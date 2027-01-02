@@ -6,7 +6,7 @@ Outil de révision du vocabulaire japonais, historiquement construit en PHP/MySQ
 
 - `frontend/` : nouvelle interface React + TypeScript + Vite, conçue pour être publiée comme site statique GitHub Pages.
 - `api/` : API PHP à héberger avec PHP sur AlwaysData ; elle est seule à se connecter à la base MySQL.
-- `Webpaper/` (dépôt séparé) : wallpaper HTML/JavaScript local qui pourra demander des cartes à l’API avec un jeton révocable en lecture seule.
+- `Webpaper/` (dépôt séparé) : wallpaper HTML/JavaScript local qui demande, avec un jeton révocable en lecture seule, le vocabulaire du compte via `GET /webpaper/cards` pour alterner médias et flashcards.
 - Les anciens scripts PHP à la racine sont conservés pendant la migration ; ils ne sont pas inclus dans l’artefact Pages.
 
 GitHub Pages ne peut pas exécuter PHP ou se connecter directement à MySQL. Ne placez jamais d’identifiants MySQL ou de jeton privé dans le code frontend. Voir [api/README.md](./api/README.md) pour préparer le service PHP.
